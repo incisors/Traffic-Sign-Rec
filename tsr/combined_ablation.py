@@ -18,11 +18,11 @@ import json
 import numpy as np
 import psutil
 
-from . import config
+from . import config, plots
 from .blur_ablation import SETTINGS, measured_wiener
 from .denoise import DNCNN_COLLECTED, DNCNN_FINETUNED, bm3d_denoise, dncnn_denoise
 from .evaluate import evaluate, group_ci
-from .noise_ablation import BM3D_ROI, TITLES, files as noise_files
+from .noise_ablation import BM3D_ROI, files as noise_files
 
 RESULTS = config.ROOT / "results" / "combined"
 COLUMNS = ["method", "blur_len", "sigma", "top1", "ci_lo", "ci_hi", "nll", "psnr", "ssim"]
@@ -99,16 +99,14 @@ def plot(split):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from .data import load_manifest
-
     levels = {}  # (blur_len, sigma) -> method -> row
     for path in RESULTS.glob(f"{split}_L*_s*.csv"):
         with open(path, newline="") as f:
             for r in csv.DictReader(f):
                 levels.setdefault((int(r["blur_len"]), int(r["sigma"])), {})[r["method"]] = r
     levels = dict(sorted(levels.items()))
-    ink, soft, muted, grid, surface = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#fcfcfb"
-    grey, blue, orange, green = "#52514e", "#2a78d6", "#eb6834", "#1baf7a"
+    ink, soft, muted, grid, surface = plots.INK, plots.SOFT, plots.MUTED, plots.GRID, plots.SURFACE
+    grey, blue, orange, green = plots.GREY, plots.BLUE, plots.ORANGE, plots.GREEN
     # name -> (label, colour). Colour is the method family, as in the single-artifact figures.
     series = {
         "none": ("No restoration", grey),
@@ -161,11 +159,10 @@ def plot(split):
                [label for label, c in families if c in used], frameon=False, labelcolor=ink,
                loc="lower left", bbox_to_anchor=(0.01, 0.0), ncol=columns, handlelength=1.2, columnspacing=1.4,
                fontsize=9)
-    groups = "signs" if split.startswith("collected") else "road segments"
-    fig.suptitle(f"Sign recognition after blur and noise, {TITLES[split]} ({len(load_manifest(split))} signs)",
+    fig.suptitle(f"Sign recognition after blur and noise, {plots.heading(split)}",
                  x=0.01, y=1 - 0.1 / height, ha="left", va="top", color=ink, fontsize=11, fontweight="bold")
     fig.text(0.01, 1 - 0.38 / height, "Frozen ResNet-18; blur is applied first, then noise; "
-             f"lines are 95% intervals from resampling {groups}", color=soft, fontsize=9, va="top")
+             f"lines are 95% intervals from resampling {plots.groups(split)}", color=soft, fontsize=9, va="top")
     fig.tight_layout(rect=(0, legend / height, 1, 1 - 0.48 / height))
     fig.savefig(RESULTS / f"{split}.png", dpi=200, facecolor=surface)
 

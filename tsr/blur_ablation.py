@@ -5,7 +5,7 @@ import json
 
 import numpy as np
 
-from . import config
+from . import config, plots
 from .data import estimate_sigma, load_clean_frame, load_manifest
 from .degrade import blur_angle
 from .evaluate import bootstrap_groups, evaluate, evaluate_rows
@@ -111,10 +111,6 @@ def run(methods, lengths, split):
 
 
 def report(split):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
     folder = RESULTS / split
     rows = []
     for method in METHODS:
@@ -147,34 +143,22 @@ def report(split):
                             raise ValueError(f"Group order differs between {a.name} and {b.name}")
                         delta = left["correct"].astype(int) - right["correct"].astype(int)
                     writer.writerow((method, reference, length, delta.mean(), *bootstrap_groups(delta, groups)))
-    fig, ax = plt.subplots(figsize=(7.6, 4.7), layout="constrained")
-    labels = ("No restoration", "Oracle Wiener", "Blind Wiener", "Adaptive Wiener",
-              "GoPro NAFNet", "LISA-tuned NAFNet", "NAFNet adapted to our camera")
-    series = {m: [r for r in rows if r["method"] == m and r["length"]] for m in METHODS}
-    def points(method):
-        return [(r["length"], r["top1"]) for r in series[method]]
-    wiener_tie = bool(series["estimated"]) and points("adaptive") == points("estimated")
-    for method, label in zip(METHODS, labels):
-        if wiener_tie and method == "adaptive":
-            continue
-        if wiener_tie and method == "estimated":
-            label = "Blind / adaptive Wiener"
-        data = series[method]
-        if data:
-            style = "--s" if method in ("oracle", "nafnet_pretrained") else "-o"
-            ax.plot([r["length"] for r in data], [100 * r["top1"] for r in data], style, label=label,
-                    color=f"C{METHODS.index(method)}")  # one colour per method in every figure
-    for r in rows:
-        if r["length"] == 0:
-            ax.axhline(100 * r["top1"], linestyle=":", color="0.4", label="Clean")
-    dataset = split.replace("_", " ").capitalize() if split.startswith("collected") else f"LISA {split}"
-    ax.set(xlabel="Motion blur length (px)", ylabel="Top-1 accuracy (%)",
-           title=f"Traffic sign recognition under motion blur | {dataset}",
-           xticks=config.BLUR_LENGTHS, ylim=(0, 103))
-    ax.grid(axis="y", alpha=0.25)
-    ax.legend(fontsize=9, ncol=2)
-    fig.savefig(folder / "accuracy.png", dpi=180)
-    plt.close(fig)
+    # name -> (label, colour, dash, marker)
+    series = {
+        "none": ("No restoration", plots.GREY, "-", "o"),
+        "oracle": ("Wiener, oracle PSF", plots.BLUE, plots.DASHED, "s"),
+        "estimated": ("Wiener, estimated PSF", plots.BLUE, "-", "D"),
+        "adaptive": ("Wiener, adaptive K", plots.BLUE, (0, (1, 2)), "X"),
+        "nafnet_pretrained": ("NAFNet, GoPro", plots.ORANGE, plots.DASHED, "^"),
+        "nafnet_finetuned": ("NAFNet, fine-tuned", plots.ORANGE, "-", "v"),
+        "nafnet_collected": ("NAFNet, adapted to our camera", plots.GREEN, "-", "p"),
+    }
+    points = {m: {r["length"]: (r["top1"], r["ci_lo"], r["ci_hi"]) for r in rows if r["method"] == m} for m in series}
+    if points["estimated"] and points["adaptive"] == points["estimated"]:  # identical: draw one line
+        del series["adaptive"]
+        series["estimated"] = ("Wiener, estimated PSF (= adaptive K)", *series["estimated"][1:])
+    plots.accuracy_lines(folder / "accuracy.png", split, "deblurring", "Motion blur length (px)", config.BLUR_LENGTHS,
+                         points["none"][0][0], [(*series[m], points[m]) for m in series], legend="center right")
     print(f"Summary and plot: {folder}")
 
 

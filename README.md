@@ -347,6 +347,7 @@ an RTX 4080.
 | `tsr/denoise.py`, `tsr/dncnn_finetune.py`, `tsr/noise_ablation.py` | Artifact A |
 | `tsr/wiener.py`, `tsr/nafnet.py`, `tsr/blur_ablation.py` | Artifact B |
 | `tsr/combined_ablation.py` | the combined experiment |
+| `tsr/plots.py` | the shared figure style |
 | `tsr/report.py` | collects all results into `results/final/` |
 
 ## Differences from the proposal
