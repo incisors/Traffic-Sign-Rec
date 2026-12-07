@@ -139,7 +139,8 @@ def plot(split):
     n = len(load_manifest(split))
     ax.set_title(f"Sign recognition after denoising, {TITLES[split]} ({n} signs)\n",
                  loc="left", color=ink, fontsize=11, fontweight="bold")
-    ax.text(0, 1.03, "Frozen ResNet-18; bars are 95% intervals from resampling road segments",
+    groups = "signs" if split.startswith("collected") else "road segments"
+    ax.text(0, 1.03, f"Frozen ResNet-18; bars are 95% intervals from resampling {groups}",
             transform=ax.transAxes, color="#52514e", fontsize=9)
     fig.tight_layout()
     fig.savefig(PNG, dpi=200, facecolor=surface)

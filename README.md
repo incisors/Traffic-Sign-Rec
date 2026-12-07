@@ -103,6 +103,8 @@ Cells are Top-1 % (PSNR dB).
 
 **LISA test** (407 samples, clean 98.0%)
 
+![Top-1 accuracy against noise level, LISA test](results/noise_ablation_test.png)
+
 | Method | sigma 15 | sigma 25 | sigma 50 |
 |---|---|---|---|
 | No restoration | 87.7 (24.79) | 54.3 (20.56) | 17.9 (15.14) |
@@ -118,6 +120,8 @@ not significant. At sigma 50 the fine-tuned DnCNN is ahead of estimated-sigma BM
 costs BM3D 1.2-1.7 points, not significant.
 
 **Collected test** (690 samples, clean 96.1%)
+
+![Top-1 accuracy against noise level, collected test](results/noise_ablation_collected_test.png)
 
 | Method | sigma 15 | sigma 25 | sigma 50 |
 |---|---|---|---|
@@ -144,6 +148,8 @@ of PSNR over the fine-tuned one but no accuracy, and is 1.6 points worse at sigm
 
 **LISA test** (407 samples, clean 98.0%)
 
+![Top-1 accuracy against blur length, LISA test](results/motion_blur/test/accuracy.png)
+
 | Method | 10 px | 20 px | 30 px |
 |---|---|---|---|
 | No restoration | 60.2 (26.24) | 17.4 (22.27) | 11.3 (20.53) |
@@ -159,6 +165,8 @@ Wiener less than a point. The GoPro weights fail at 30 px; fine-tuning adds 15.5
 (+2.7, +3.4, +5.4 points, all intervals exclude zero).
 
 **Collected test** (690 samples, clean 96.1%)
+
+![Top-1 accuracy against blur length, collected test](results/motion_blur/collected_test/accuracy.png)
 
 | Method | 10 px | 20 px | 30 px |
 |---|---|---|---|
@@ -215,6 +223,8 @@ Wiener's K was not retuned for noisy input and NAFNet was not retrained with noi
 
 **LISA test** (407 samples, clean 98.0%)
 
+![Top-1 accuracy under blur plus noise, LISA test](results/combined/test.png)
+
 | Method | 10 px + sigma 15 | 20 px + sigma 25 |
 |---|---|---|
 | No restoration | 27.0 (22.22) | 14.7 (18.12) |
@@ -238,16 +248,20 @@ Wiener's K was not retuned for noisy input and NAFNet was not retrained with noi
 
 **Collected test** (690 samples, clean 96.1%)
 
+![Top-1 accuracy under blur plus noise, collected test](results/combined/collected_test.png)
+
 | Method | 20 px + sigma 25 |
 |---|---|
 | No restoration | 12.6 (16.53) |
 | BM3D, then Wiener | 24.8 (18.15) |
+| Wiener, then BM3D | 27.1 (14.75) |
 | DnCNN, then NAFNet | 39.4 (20.20) |
 | NAFNet, then DnCNN | 5.9 (5.92) |
 | DnCNN, then NAFNet (adapted) | 35.5 (20.23) |
 
-The same pattern, more clearly: the learning-based chain is 14.6 points above the classical
-one [+10.3, +19.1], denoising first is 33.5 points better than deblurring first
+The same pattern, more clearly: the learning-based chain is 12.3 points above the better
+classical order [+7.8, +16.8], the two classical orders do not differ significantly
+(+2.3 [-1.2, +5.7]), denoising first is 33.5 points better than deblurring first
 [+29.1, +37.8], and the adapted chain is 3.9 points worse than the LISA one [-6.8, -1.2].
 
 ## Limitations
@@ -304,6 +318,7 @@ python -m tsr.noise_ablation --split test
 python -m tsr.blur_ablation --split test
 python -m tsr.combined_ablation --split test                          # 20 px + sigma 25
 python -m tsr.combined_ablation --split test --blur-len 10 --sigma 15
+python -m tsr.combined_ablation --split test --plot                   # results/combined/test.png
 python -m tsr.report                         # gathers every run into results/final/
 ```
 

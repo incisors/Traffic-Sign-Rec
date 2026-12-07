@@ -162,7 +162,8 @@ def report(split):
         data = series[method]
         if data:
             style = "--s" if method in ("oracle", "nafnet_pretrained") else "-o"
-            ax.plot([r["length"] for r in data], [100 * r["top1"] for r in data], style, label=label)
+            ax.plot([r["length"] for r in data], [100 * r["top1"] for r in data], style, label=label,
+                    color=f"C{METHODS.index(method)}")  # one colour per method in every figure
     for r in rows:
         if r["length"] == 0:
             ax.axhline(100 * r["top1"], linestyle=":", color="0.4", label="Clean")
