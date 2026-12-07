@@ -6,6 +6,12 @@ LISA = ROOT / "data" / "LISA" / "signDatabasePublicFramesOnly"
 MANIFEST = ROOT / "data" / "manifest.csv"
 CHECKPOINT = ROOT / "data" / "classifier.pt"
 
+# Our own dashcam frames (proposal Sec. 4.4): collected/images/ and collected/annotations.csv.
+# Each frame is downscaled to LONG_SIDE, the width of the largest LISA frames, when loaded.
+COLLECTED = ROOT / "collected"
+COLLECTED_MANIFEST = ROOT / "data" / "collected_manifest.csv"
+LONG_SIDE = 1024
+
 # Sample selection (proposal Sec. 4.2)
 MIN_BOX = 32            # keep signs whose bounding box is at least MIN_BOX x MIN_BOX pixels
 SHARPNESS_DROP = 0.10   # drop this fraction of the least sharp crops

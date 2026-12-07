@@ -55,7 +55,9 @@ def evaluate(restore=None, sigma=0, blur_len=0, split="test", roi_margin=None, *
 
     restore: function(uint8 HxWx3 image) -> uint8 HxWx3 image, or None for no restoration.
     restore_frame: optional full-frame callback (image, file), for a synthetic oracle
-        or for attaching blind estimates to a file after restoration.
+        or for attaching blind estimates to a file after restoration. Given together with
+        restore and roi_margin, it runs first on the full frame and restore then runs on
+        the region (a two-stage chain whose second stage is slow).
     roi_margin: None restores the full frame (the proposal's design). An integer restores
         only the window plus that margin around each sign, which is much faster for slow
         methods; a blind method then estimates its parameters from that region.
@@ -70,8 +72,8 @@ def evaluate(restore=None, sigma=0, blur_len=0, split="test", roi_margin=None, *
 def evaluate_rows(rows, load_frame, *, restore=None, sigma=0, blur_len=0, roi_margin=None,
                   restore_frame=None):
     """Score ordered annotations with a dataset-specific clean RGB frame loader."""
-    if restore_frame is not None and (restore is not None or roi_margin is not None):
-        raise ValueError("restore_frame requires full frames and a single restoration callback")
+    if restore_frame is not None and (restore is None) != (roi_margin is None):
+        raise ValueError("restore_frame runs alone, or before a region restore with roi_margin")
     windows, psnrs, ssims, seconds = [], [], [], []
     file = None
     for r in rows:
@@ -79,13 +81,14 @@ def evaluate_rows(rows, load_frame, *, restore=None, sigma=0, blur_len=0, roi_ma
             file = r["file"]
             clean = load_frame(file)
             degraded = frame = degrade(clean, file, sigma, blur_len)
-            if (restore is not None or restore_frame is not None) and roi_margin is None:
+            if restore_frame is not None or (restore is not None and roi_margin is None):
                 start = time.perf_counter()
                 frame = restore_frame(degraded, file) if restore_frame is not None else restore(degraded)
                 seconds.append(time.perf_counter() - start)
+            full = frame
         if restore is not None and roi_margin is not None:
             start = time.perf_counter()
-            frame = _restore_region(degraded, r, roi_margin, restore)
+            frame = _restore_region(full, r, roi_margin, restore)
             seconds.append(time.perf_counter() - start)
         window, ref = crop_window(frame, r["cx"], r["cy"]), crop_window(clean, r["cx"], r["cy"])
         windows.append(window)

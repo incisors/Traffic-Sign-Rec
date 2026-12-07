@@ -13,7 +13,7 @@ from .wiener import cepstral_templates, estimate_psf, parameter_bin, wiener
 
 RESULTS = config.ROOT / "results" / "motion_blur"
 SETTINGS = RESULTS / "wiener.json"
-METHODS = ("none", "oracle", "estimated", "adaptive", "nafnet_pretrained", "nafnet_finetuned")
+METHODS = ("none", "oracle", "estimated", "adaptive", "nafnet_pretrained", "nafnet_finetuned", "nafnet_collected")
 CANDIDATES = (0.0003, 0.003, 0.03)
 
 
@@ -62,11 +62,7 @@ def tune():
 
 
 def run(methods, lengths, split):
-    if split == "photos":
-        from .photos import load_photos
-        rows, load_frame = load_photos()
-    else:
-        rows, load_frame = load_manifest(split), load_clean_frame
+    rows, load_frame = load_manifest(split), load_clean_frame
     groups = np.asarray([r["group"] for r in rows])
     folder = RESULTS / split
     folder.mkdir(parents=True, exist_ok=True)
@@ -79,7 +75,8 @@ def run(methods, lengths, split):
         restore = None
         if method.startswith("nafnet_"):
             from . import nafnet
-            weights = nafnet.PRETRAINED if method == "nafnet_pretrained" else nafnet.FINETUNED
+            weights = {"nafnet_pretrained": nafnet.PRETRAINED, "nafnet_finetuned": nafnet.FINETUNED,
+                       "nafnet_collected": nafnet.COLLECTED}[method]
             restore = nafnet.restorer(weights)
         if method in ("estimated", "adaptive"):
             cepstral_templates()  # Exclude one-time model setup from per-frame latency.
@@ -138,6 +135,7 @@ def report(split):
         writer.writerow(("method", "reference", "length", "delta_top1", "ci_lo", "ci_hi"))
         for method, reference in (("estimated", "oracle"), ("adaptive", "estimated"),
                                   ("nafnet_finetuned", "nafnet_pretrained"),
+                                  ("nafnet_collected", "nafnet_finetuned"),
                                   ("nafnet_finetuned", "adaptive")):
             for length in config.BLUR_LENGTHS:
                 a = folder / f"{method}_{length}.npz"
@@ -151,7 +149,7 @@ def report(split):
                     writer.writerow((method, reference, length, delta.mean(), *bootstrap_groups(delta, groups)))
     fig, ax = plt.subplots(figsize=(7.6, 4.7), layout="constrained")
     labels = ("No restoration", "Oracle Wiener", "Blind Wiener", "Adaptive Wiener",
-              "GoPro NAFNet", "LISA-tuned NAFNet")
+              "GoPro NAFNet", "LISA-tuned NAFNet", "NAFNet adapted to our camera")
     series = {m: [r for r in rows if r["method"] == m and r["length"]] for m in METHODS}
     def points(method):
         return [(r["length"], r["top1"]) for r in series[method]]
@@ -168,7 +166,7 @@ def report(split):
     for r in rows:
         if r["length"] == 0:
             ax.axhline(100 * r["top1"], linestyle=":", color="0.4", label="Clean")
-    dataset = "Collected photos" if split == "photos" else f"LISA {split}"
+    dataset = split.replace("_", " ").capitalize() if split.startswith("collected") else f"LISA {split}"
     ax.set(xlabel="Motion blur length (px)", ylabel="Top-1 accuracy (%)",
            title=f"Traffic sign recognition under motion blur | {dataset}",
            xticks=config.BLUR_LENGTHS, ylim=(0, 103))
@@ -183,7 +181,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("methods", nargs="*", metavar="METHOD", help=", ".join(METHODS))
     parser.add_argument("--lengths", nargs="+", type=int, choices=config.BLUR_LENGTHS, default=config.BLUR_LENGTHS)
-    parser.add_argument("--split", choices=("val", "test", "photos"), default="val")
+    parser.add_argument("--split", choices=("val", "test", "collected_val", "collected_test"), default="val")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--tune", action="store_true", help="fit the Wiener parameters on validation only")
     actions.add_argument("--report", action="store_true", help="summarize all completed conditions for this split")

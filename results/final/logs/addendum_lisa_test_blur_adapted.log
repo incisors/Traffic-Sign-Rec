@@ -1,0 +1,7 @@
+# started 2026-12-07 14:32:46
+# python -m tsr.blur_ablation nafnet_collected --split test
+nafnet_collected   L=10 Top-1=0.9853 PSNR=35.46 SSIM=0.9545
+nafnet_collected   L=20 Top-1=0.9582 PSNR=32.61 SSIM=0.9186
+nafnet_collected   L=30 Top-1=0.9337 PSNR=30.72 SSIM=0.8866
+Summary and plot: C:\Users\incisors\Desktop\Personal Project\ece253\results\motion_blur\test
+# finished 2026-12-07 14:35:08 exit 0

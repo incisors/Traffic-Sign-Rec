@@ -1,0 +1,12 @@
+# started 2026-12-07 03:47:44
+# python -m tsr.combined_ablation --split test --blur-len 10 --sigma 15
+test L=10 sigma=15 none                  top-1 0.2703 [0.185, 0.351]  nll 2.7339  PSNR 22.22  SSIM 0.4221
+test L=10 sigma=15 bm3d                  top-1 0.5897 [0.502, 0.658]  nll 1.4657  PSNR 25.97  SSIM 0.7622
+test L=10 sigma=15 wiener                top-1 0.1204 [0.056, 0.177]  nll 3.4244  PSNR 9.81  SSIM 0.0423
+test L=10 sigma=15 bm3d_wiener           top-1 0.2260 [0.138, 0.305]  nll 2.9303  PSNR 12.40  SSIM 0.1318
+test L=10 sigma=15 wiener_bm3d           top-1 0.2580 [0.164, 0.363]  nll 3.0595  PSNR 13.24  SSIM 0.1741
+test L=10 sigma=15 dncnn                 top-1 0.5725 [0.494, 0.636]  nll 1.4727  PSNR 26.02  SSIM 0.7630
+test L=10 sigma=15 nafnet                top-1 0.1278 [0.059, 0.226]  nll 2.8272  PSNR 4.76  SSIM 0.0070
+test L=10 sigma=15 dncnn_nafnet          top-1 0.8575 [0.788, 0.907]  nll 0.5046  PSNR 29.09  SSIM 0.8411
+test L=10 sigma=15 nafnet_dncnn          top-1 0.0885 [0.032, 0.177]  nll 2.9412  PSNR 6.41  SSIM 0.0132
+# finished 2026-12-07 05:01:40 exit 0

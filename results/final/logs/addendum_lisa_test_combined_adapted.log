@@ -1,0 +1,4 @@
+# started 2026-12-07 14:27:04
+# python -m tsr.combined_ablation dncnn_nafnet_adapted --split test
+test L=20 sigma=25 dncnn_nafnet_adapted  top-1 0.2875 [0.197, 0.353]  nll 2.7301  PSNR 23.07  SSIM 0.6245
+# finished 2026-12-07 14:28:05 exit 0

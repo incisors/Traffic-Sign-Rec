@@ -14,6 +14,7 @@ from .degrade import blur_angle, motion_blur
 MODEL_DIR = config.ROOT / "data" / "nafnet"
 PRETRAINED = MODEL_DIR / "NAFNet-GoPro-width32.pth"
 FINETUNED = MODEL_DIR / "NAFNet-LISA-width32.pth"
+COLLECTED = MODEL_DIR / "NAFNet-collected-width32.pth"  # then adapted to our camera
 GOPRO_SHA256 = "19394e6155d12ef6371d1d57496f87f0ec88f92bdffa27c0792690722d5d1a5c"
 
 
@@ -68,11 +69,13 @@ def validation_psnr(net, pairs):
     return float(np.mean(scores))
 
 
-def train(steps, batch_size, check_every):
+def train(steps, batch_size, check_every, collected=False):
+    """GoPro -> LISA train, or with `collected` LISA -> our own frames (collected_train)."""
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
-    rows = load_manifest("train")
-    val = load_manifest("val")
+    rows = load_manifest("collected_train" if collected else "train")
+    val = load_manifest("collected_val" if collected else "val")
+    initial, out = (FINETUNED, COLLECTED) if collected else (PRETRAINED, FINETUNED)
     indices = np.random.default_rng(1).choice(len(val), 48, replace=False)
     pairs = []
     for start in range(0, len(indices), 4):
@@ -80,10 +83,10 @@ def train(steps, batch_size, check_every):
                  for i, idx in enumerate(indices[start:start + 4], start)]
         x, y = zip(*batch)
         pairs.append((tensor(x), tensor(y)))
-    net = load_network(PRETRAINED)
+    net = load_network(initial)
     opt = torch.optim.AdamW(net.parameters(), lr=5e-5, weight_decay=0)
     best = -np.inf
-    print(f"GoPro validation crop PSNR: {validation_psnr(net, pairs):.3f} dB", flush=True)
+    print(f"Starting validation crop PSNR: {validation_psnr(net, pairs):.3f} dB", flush=True)
     for step in range(1, steps + 1):
         net.train()
         batch = [pair(rows[rng.integers(len(rows))], rng.choice(config.BLUR_LENGTHS), 96)
@@ -99,10 +102,10 @@ def train(steps, batch_size, check_every):
             print(f"step {step:4d}  L1 {loss.item():.5f}  val PSNR {score:.3f} dB", flush=True)
             if score > best:
                 best = score
-                temp = FINETUNED.with_suffix(".tmp.pth")
+                temp = out.with_suffix(".tmp.pth")
                 torch.save(net.state_dict(), temp)
-                temp.replace(FINETUNED)
-    print(f"Best fine-tuned checkpoint: {best:.3f} dB -> {FINETUNED}")
+                temp.replace(out)
+    print(f"Best fine-tuned checkpoint: {best:.3f} dB -> {out}")
 
 
 if __name__ == "__main__":
@@ -110,7 +113,8 @@ if __name__ == "__main__":
     parser.add_argument("--steps", type=int, default=150)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--check-every", type=int, default=50)
+    parser.add_argument("--collected", action="store_true", help="adapt the LISA model to our own frames")
     args = parser.parse_args()
     if min(args.steps, args.batch_size, args.check_every) <= 0:
         parser.error("Training counts must be positive")
-    train(args.steps, args.batch_size, args.check_every)
+    train(args.steps, args.batch_size, args.check_every, args.collected)

@@ -10,7 +10,8 @@ from .classifier import DEVICE
 from .data import estimate_sigma
 
 DNCNN_PRETRAINED = config.ROOT / "data" / "dncnn" / "dncnn_color_blind.pth"  # from cszn/KAIR
-DNCNN_FINETUNED = config.ROOT / "data" / "dncnn" / "dncnn_finetuned.pth"     # tsr.dncnn_finetune
+DNCNN_FINETUNED = config.ROOT / "data" / "dncnn" / "dncnn_finetuned.pth"
+DNCNN_COLLECTED = config.ROOT / "data" / "dncnn" / "dncnn_collected.pth"  # then adapted to our camera     # tsr.dncnn_finetune
 
 
 def bm3d_denoise(image, sigma=None, scale=1.0):

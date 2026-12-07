@@ -1,0 +1,6 @@
+# started 2026-12-07 00:13:15
+# python -m tsr.combined_ablation none dncnn_nafnet dncnn_nafnet_adapted --split collected_val
+collected_val L=20 sigma=25 none                  top-1 0.1622 [0.081, 0.243]  nll 3.6562  PSNR 16.50  SSIM 0.1585
+collected_val L=20 sigma=25 dncnn_nafnet          top-1 0.3378 [0.230, 0.446]  nll 1.9376  PSNR 19.67  SSIM 0.4997
+collected_val L=20 sigma=25 dncnn_nafnet_adapted  top-1 0.3514 [0.243, 0.460]  nll 2.2269  PSNR 19.69  SSIM 0.5025
+# finished 2026-12-07 00:14:03 exit 0

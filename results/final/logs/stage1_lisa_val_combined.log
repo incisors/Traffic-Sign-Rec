@@ -1,0 +1,12 @@
+# started 2026-12-06 23:07:14
+# python -m tsr.combined_ablation --split val
+val L=20 sigma=25 none                  top-1 0.1303 [0.042, 0.245]  nll 3.2639  PSNR 18.19  SSIM 0.1955
+val L=20 sigma=25 bm3d                  top-1 0.2380 [0.150, 0.345]  nll 3.1568  PSNR 22.19  SSIM 0.6033
+val L=20 sigma=25 wiener                top-1 0.1218 [0.014, 0.250]  nll 2.9475  PSNR 8.69  SSIM 0.0353
+val L=20 sigma=25 bm3d_wiener           top-1 0.2096 [0.115, 0.333]  nll 3.2763  PSNR 17.22  SSIM 0.2985
+val L=20 sigma=25 wiener_bm3d           top-1 0.1983 [0.116, 0.298]  nll 3.2349  PSNR 14.85  SSIM 0.2613
+val L=20 sigma=25 dncnn                 top-1 0.1841 [0.103, 0.279]  nll 3.6697  PSNR 22.31  SSIM 0.6106
+val L=20 sigma=25 nafnet                top-1 0.1020 [0.040, 0.193]  nll 2.7708  PSNR 4.37  SSIM 0.0152
+val L=20 sigma=25 dncnn_nafnet          top-1 0.2295 [0.139, 0.332]  nll 3.1339  PSNR 23.03  SSIM 0.6414
+val L=20 sigma=25 nafnet_dncnn          top-1 0.0822 [0.022, 0.167]  nll 2.8245  PSNR 5.95  SSIM 0.0158
+# finished 2026-12-07 00:12:35 exit 0

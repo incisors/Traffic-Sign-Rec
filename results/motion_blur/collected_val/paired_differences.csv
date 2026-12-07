@@ -1,0 +1,7 @@
+method,reference,length,delta_top1,ci_lo,ci_hi
+nafnet_finetuned,nafnet_pretrained,10,0.04054054054054054,0.0,0.08141891891891707
+nafnet_finetuned,nafnet_pretrained,20,0.04054054054054054,0.0,0.0945945945945946
+nafnet_finetuned,nafnet_pretrained,30,0.10810810810810811,0.04054054054054054,0.1891891891891892
+nafnet_collected,nafnet_finetuned,10,-0.013513513513513514,-0.04054054054054054,0.0
+nafnet_collected,nafnet_finetuned,20,-0.013513513513513514,-0.04054054054054054,0.0
+nafnet_collected,nafnet_finetuned,30,0.0,0.0,0.0

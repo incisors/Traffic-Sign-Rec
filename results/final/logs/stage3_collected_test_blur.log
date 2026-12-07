@@ -1,0 +1,20 @@
+# started 2026-12-07 06:09:49
+# python -m tsr.blur_ablation none estimated nafnet_pretrained nafnet_finetuned nafnet_collected --split collected_test
+none               L= 0 Top-1=0.9609 PSNR=inf SSIM=1.0000
+none               L=10 Top-1=0.7000 PSNR=21.21 SSIM=0.6203
+none               L=20 Top-1=0.2275 PSNR=19.34 SSIM=0.4989
+none               L=30 Top-1=0.1145 PSNR=18.37 SSIM=0.4469
+estimated          L=10 Top-1=0.9464 PSNR=27.35 SSIM=0.8513
+estimated          L=20 Top-1=0.9203 PSNR=24.46 SSIM=0.7516
+estimated          L=30 Top-1=0.8870 PSNR=22.94 SSIM=0.6830
+nafnet_pretrained  L=10 Top-1=0.9652 PSNR=24.99 SSIM=0.7988
+nafnet_pretrained  L=20 Top-1=0.9159 PSNR=23.74 SSIM=0.7335
+nafnet_pretrained  L=30 Top-1=0.7638 PSNR=21.93 SSIM=0.6411
+nafnet_finetuned   L=10 Top-1=0.9710 PSNR=25.33 SSIM=0.8133
+nafnet_finetuned   L=20 Top-1=0.9348 PSNR=24.20 SSIM=0.7568
+nafnet_finetuned   L=30 Top-1=0.9029 PSNR=23.26 SSIM=0.7128
+nafnet_collected   L=10 Top-1=0.9623 PSNR=26.24 SSIM=0.8436
+nafnet_collected   L=20 Top-1=0.9391 PSNR=24.97 SSIM=0.7872
+nafnet_collected   L=30 Top-1=0.8913 PSNR=24.06 SSIM=0.7465
+Summary and plot: C:\Users\incisors\Desktop\Personal Project\ece253\results\motion_blur\collected_test
+# finished 2026-12-07 06:42:05 exit 0

@@ -3,8 +3,10 @@ split (proposal Sec. 5.2). Sigma is drawn uniformly from [5, 55] per image so th
 stays blind, the loss is the residual MSE, and the checkpoint with the best validation
 PSNR is kept. The training noise is rounded and clipped exactly like tsr.degrade.
 
-    python -m tsr.dncnn_finetune
+    python -m tsr.dncnn_finetune               # pretrained -> LISA
+    python -m tsr.dncnn_finetune --collected   # LISA -> our own camera (collected_train)
 """
+import argparse
 import math
 
 import numpy as np
@@ -15,7 +17,7 @@ from . import config
 from .classifier import DEVICE, clean_windows
 from .data import crop_window, load_clean_frame, load_manifest
 from .degrade import degrade
-from .denoise import DNCNN_FINETUNED, DNCNN_PRETRAINED, build_dncnn, load_dncnn_weights
+from .denoise import DNCNN_COLLECTED, DNCNN_FINETUNED, DNCNN_PRETRAINED, build_dncnn, load_dncnn_weights
 
 CONTEXT = 160  # crop centred on each sign: the window plus 24 px, more than DnCNN's 20 px reach
 PATCH, BATCH, STEPS, LR, EVAL_EVERY = 64, 64, 6000, 5e-5, 300
@@ -46,14 +48,14 @@ def val_psnr(net, noisy, clean):
     return result
 
 
-def main():
+def main(train="train", val="val", start=DNCNN_PRETRAINED, out=DNCNN_FINETUNED):
     torch.manual_seed(0)
-    train, val = load_manifest("train"), load_manifest("val")
+    train, val = load_manifest(train), load_manifest(val)
     clean = torch.from_numpy(clean_windows(train, CONTEXT)).to(DEVICE)
     val_clean = torch.from_numpy(clean_windows(val, config.WINDOW)).to(DEVICE)
     val_noisy = {s: noisy_windows(val, s, CONTEXT) for s in config.NOISE_SIGMAS}
 
-    net = load_dncnn_weights(build_dncnn(), DNCNN_PRETRAINED)
+    net = load_dncnn_weights(build_dncnn(), start)
     opt = torch.optim.Adam(net.parameters(), lr=LR)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, STEPS)
 
@@ -65,7 +67,7 @@ def main():
         return mean
 
     best = check(0, float("nan"))
-    torch.save(net.state_dict(), DNCNN_FINETUNED)
+    torch.save(net.state_dict(), out)
     running = 0.0
     for step in range(1, STEPS + 1):
         idx = torch.randint(len(clean), (BATCH,), device=DEVICE)
@@ -88,9 +90,14 @@ def main():
             running = 0.0
             if mean > best:
                 best = mean
-                torch.save(net.state_dict(), DNCNN_FINETUNED)
-    print(f"best mean val PSNR {best:.3f} -> {DNCNN_FINETUNED}")
+                torch.save(net.state_dict(), out)
+    print(f"best mean val PSNR {best:.3f} -> {out}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--collected", action="store_true", help="adapt the LISA model to our own frames")
+    if parser.parse_args().collected:
+        main("collected_train", "collected_val", DNCNN_FINETUNED, DNCNN_COLLECTED)
+    else:
+        main()

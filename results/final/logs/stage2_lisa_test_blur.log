@@ -1,0 +1,23 @@
+# started 2026-12-07 02:20:55
+# python -m tsr.blur_ablation none oracle estimated adaptive nafnet_pretrained nafnet_finetuned --split test
+none               L= 0 Top-1=0.9803 PSNR=inf SSIM=1.0000
+none               L=10 Top-1=0.6020 PSNR=26.24 SSIM=0.7846
+none               L=20 Top-1=0.1744 PSNR=22.27 SSIM=0.6048
+none               L=30 Top-1=0.1130 PSNR=20.53 SSIM=0.5242
+oracle             L=10 Top-1=0.9631 PSNR=33.98 SSIM=0.9163
+oracle             L=20 Top-1=0.9361 PSNR=28.98 SSIM=0.8383
+oracle             L=30 Top-1=0.8943 PSNR=25.85 SSIM=0.7748
+estimated          L=10 Top-1=0.9607 PSNR=33.85 SSIM=0.9144
+estimated          L=20 Top-1=0.9287 PSNR=28.83 SSIM=0.8326
+estimated          L=30 Top-1=0.8870 PSNR=25.70 SSIM=0.7646
+adaptive           L=10 Top-1=0.9607 PSNR=33.85 SSIM=0.9144
+adaptive           L=20 Top-1=0.9287 PSNR=28.83 SSIM=0.8326
+adaptive           L=30 Top-1=0.8870 PSNR=25.70 SSIM=0.7646
+nafnet_pretrained  L=10 Top-1=0.9754 PSNR=35.21 SSIM=0.9499
+nafnet_pretrained  L=20 Top-1=0.9607 PSNR=32.00 SSIM=0.9070
+nafnet_pretrained  L=30 Top-1=0.7862 PSNR=27.33 SSIM=0.7913
+nafnet_finetuned   L=10 Top-1=0.9877 PSNR=35.95 SSIM=0.9568
+nafnet_finetuned   L=20 Top-1=0.9631 PSNR=33.02 SSIM=0.9229
+nafnet_finetuned   L=30 Top-1=0.9410 PSNR=30.90 SSIM=0.8903
+Summary and plot: C:\Users\incisors\Desktop\Personal Project\ece253\results\motion_blur\test
+# finished 2026-12-07 02:32:19 exit 0

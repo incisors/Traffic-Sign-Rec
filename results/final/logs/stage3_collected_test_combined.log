@@ -1,0 +1,7 @@
+# started 2026-12-07 06:42:05
+# python -m tsr.combined_ablation none bm3d_wiener dncnn_nafnet dncnn_nafnet_adapted --split collected_test
+collected_test L=20 sigma=25 none                  top-1 0.1261 [0.103, 0.151]  nll 3.7718  PSNR 16.53  SSIM 0.1574
+collected_test L=20 sigma=25 bm3d_wiener           top-1 0.2478 [0.217, 0.281]  nll 3.2280  PSNR 18.15  SSIM 0.3475
+collected_test L=20 sigma=25 dncnn_nafnet          top-1 0.3942 [0.358, 0.430]  nll 2.2482  PSNR 20.20  SSIM 0.5356
+collected_test L=20 sigma=25 dncnn_nafnet_adapted  top-1 0.3551 [0.320, 0.390]  nll 2.4233  PSNR 20.23  SSIM 0.5358
+# finished 2026-12-07 08:45:35 exit 0

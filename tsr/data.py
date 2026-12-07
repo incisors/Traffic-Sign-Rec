@@ -13,6 +13,11 @@ _BILINEAR = np.array([[1, 2, 1], [2, 4, 2], [1, 2, 1]], np.float32) / 16
 
 def load_clean_frame(file):
     """Clean reference frame as uint8 HxWx3. `file` is the path stored in the manifest."""
+    if file.startswith("collected/"):
+        image = Image.open(config.ROOT / file).convert("RGB")
+        scale = config.LONG_SIDE / max(image.size)
+        size = round(image.width * scale), round(image.height * scale)
+        return np.asarray(image.resize(size, Image.LANCZOS))
     frame = np.asarray(Image.open(config.LISA / file).convert("RGB"))
     if config.DEMOSAIC_AIUA and file.startswith("aiua"):
         # Bilinear demosaicing to luminance: the 3x3 kernel has zeros at the three
@@ -38,8 +43,11 @@ def estimate_sigma(frame):
 
 
 def load_manifest(split=None):
-    """Rows of data/manifest.csv as dicts; optionally only 'train', 'val' or 'test'."""
-    with open(config.MANIFEST, newline="") as f:
+    """Rows of data/manifest.csv as dicts; optionally only 'train', 'val' or 'test'.
+    'collected_train', 'collected_val' and 'collected_test' read our own frames from
+    data/collected_manifest.csv instead."""
+    collected = split is not None and split.startswith("collected")
+    with open(config.COLLECTED_MANIFEST if collected else config.MANIFEST, newline="") as f:
         rows = list(csv.DictReader(f))
     for r in rows:
         for c in _INT_COLUMNS:

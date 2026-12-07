@@ -5,6 +5,7 @@ results/noise_ablation.csv, so methods can be run one at a time.
     python -m tsr.noise_ablation dncnn_finetuned              # only this method
     python -m tsr.noise_ablation bm3d_scaled_1.25 --sigmas 50 # estimated sigma x 1.25, sigma 50 only
     python -m tsr.noise_ablation --plot                       # only redraw the figure
+    python -m tsr.noise_ablation --split test                 # final run: test or collected_test
 
 Runs are pinned to 8 logical CPUs by default (--cores N to change, --cores 0 for all).
 """
@@ -17,20 +18,25 @@ import psutil
 
 from . import config
 from .data import load_manifest
-from .denoise import DNCNN_FINETUNED, bm3d_denoise, dncnn_denoise
+from .denoise import DNCNN_COLLECTED, DNCNN_FINETUNED, bm3d_denoise, dncnn_denoise
 from .evaluate import evaluate, group_ci
 
-SPLIT = "val"
 RESULTS = config.ROOT / "results"
-CSV = RESULTS / "noise_ablation.csv"
-NPZ = RESULTS / "noise_ablation_correct.npz"
 COLUMNS = ["method", "sigma", "top1", "ci_lo", "ci_hi", "nll", "top1_aiua", "top1_vid", "psnr", "ssim", "seconds"]
-ABLATION = ["none", "bm3d_oracle", "bm3d_estimated", "bm3d_tuned", "dncnn_pretrained", "dncnn_finetuned"]
+ABLATION = ["none", "bm3d_oracle", "bm3d_estimated", "dncnn_pretrained", "dncnn_finetuned", "dncnn_collected"]
+TITLES = {"val": "LISA validation split", "test": "LISA test split",
+          "collected_val": "collected validation frames", "collected_test": "collected test frames"}
 
 # BM3D takes ~6 s per full frame and already uses every core. Restoring only the window
 # plus a 64 px margin takes ~1.5 s and gave the same predictions and PSNR as the full
 # frame on a 48-sample check, because BM3D only searches +-19 px around each block.
 BM3D_ROI = 64
+
+
+def files(split):
+    """-> (csv, npz, png) result paths. The validation files keep their original names."""
+    stem = "noise_ablation" if split == "val" else f"noise_ablation_{split}"
+    return RESULTS / f"{stem}.csv", RESULTS / f"{stem}_correct.npz", RESULTS / f"{stem}.png"
 
 
 def restorer(method, sigma):
@@ -41,6 +47,8 @@ def restorer(method, sigma):
         return dncnn_denoise, None
     if method == "dncnn_finetuned":
         return functools.partial(dncnn_denoise, weights=DNCNN_FINETUNED), None
+    if method == "dncnn_collected":
+        return functools.partial(dncnn_denoise, weights=DNCNN_COLLECTED), None
     if method == "bm3d_oracle":
         return functools.partial(bm3d_denoise, sigma=sigma), BM3D_ROI
     if method == "bm3d_estimated":
@@ -50,13 +58,14 @@ def restorer(method, sigma):
     raise ValueError(f"unknown method {method}")
 
 
-def run(methods, sigmas):
+def run(methods, sigmas, split):
     RESULTS.mkdir(exist_ok=True)
-    camera = np.array([r["camera"] for r in load_manifest(SPLIT)])
+    CSV, NPZ, _ = files(split)
+    camera = np.array([r["camera"] for r in load_manifest(split)])
     for method in methods:
         for sigma in ((0,) if method == "none" else ()) + tuple(sigmas):
             restore, roi = restorer(method, sigma)
-            res = evaluate(restore, sigma=sigma, split=SPLIT, roi_margin=roi)
+            res = evaluate(restore, sigma=sigma, split=split, roi_margin=roi)
             # Re-read the saved results just before writing, so two runs can overlap.
             table, correct = {}, {}
             if CSV.exists():
@@ -64,7 +73,7 @@ def run(methods, sigmas):
                     table = {(r["method"], int(r["sigma"])): r for r in csv.DictReader(f)}
                 correct = dict(np.load(NPZ))
             hit = correct[f"{method}_{sigma}"] = res["correct"]
-            lo, hi = group_ci(hit, SPLIT)
+            lo, hi = group_ci(hit, split)
             table[(method, sigma)] = dict(
                 method=method, sigma=sigma, top1=res["top1"], ci_lo=lo, ci_hi=hi, nll=res["nll"],
                 top1_aiua=hit[camera == "aiua"].mean(), top1_vid=hit[camera == "vid"].mean(),
@@ -78,11 +87,12 @@ def run(methods, sigmas):
                   f"PSNR {res['psnr']:.2f}  SSIM {res['ssim']:.4f}  {res['seconds']:.2f} s/call", flush=True)
 
 
-def plot():
+def plot(split):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    CSV, _, PNG = files(split)
     with open(CSV, newline="") as f:
         rows = list(csv.DictReader(f))
     ink, muted, grid, surface = "#0b0b0b", "#898781", "#e1e0d9", "#fcfcfb"
@@ -94,6 +104,7 @@ def plot():
         "bm3d_estimated": ("BM3D, estimated σ", "#2a78d6", "-", "D", 0.0),
         "dncnn_pretrained": ("DnCNN-B, pretrained", "#eb6834", (0, (4, 2)), "^", 0.12),
         "dncnn_finetuned": ("DnCNN-B, fine-tuned", "#eb6834", "-", "v", 0.24),
+        "dncnn_collected": ("DnCNN-B, adapted to our camera", "#1baf7a", "-", "P", 0.36),
     }
     slot = {str(s): i for i, s in enumerate(config.NOISE_SIGMAS)}  # evenly spaced noise levels
     plt.rcParams.update({"font.family": "Segoe UI", "font.size": 10})
@@ -104,13 +115,15 @@ def plot():
     ax.text(2.4, clean + 1.5, f"clean {clean:.1f}%", color="#52514e", ha="right", va="bottom", fontsize=9)
     for name, (label, colour, dash, marker, dx) in series.items():
         pts = sorted((r for r in rows if r["method"] == name and r["sigma"] != "0"), key=lambda r: int(r["sigma"]))
+        if not pts:
+            continue
         x = np.array([slot[r["sigma"]] for r in pts]) + dx
         y = 100 * np.array([float(r["top1"]) for r in pts])
         err = 100 * np.array([[float(r["top1"]) - float(r["ci_lo"]), float(r["ci_hi"]) - float(r["top1"])] for r in pts]).T
         ax.errorbar(x, y, yerr=err, color=colour, ls=dash, lw=2, marker=marker, ms=7,
                     mec=surface, mew=1.5, elinewidth=1, capsize=0, label=label)
     ax.set_xticks(range(len(slot)), list(slot))
-    ax.set_xlim(-0.4, 2.4)
+    ax.set_xlim(-0.4, 2.5)
     ax.set_ylim(0, 105)
     ax.set_yticks(range(0, 101, 20))
     ax.set_xlabel("Noise level σ (0–255 scale)", color="#52514e")
@@ -123,19 +136,20 @@ def plot():
     ax.tick_params(colors=muted, length=0)
     handles, labels = ax.get_legend_handles_labels()
     ax.legend([h[0] for h in handles], labels, frameon=False, loc="lower left", labelcolor=ink, handlelength=3)
-    n = len(load_manifest(SPLIT))
-    ax.set_title(f"Sign recognition after denoising, LISA validation split ({n} signs)\n",
+    n = len(load_manifest(split))
+    ax.set_title(f"Sign recognition after denoising, {TITLES[split]} ({n} signs)\n",
                  loc="left", color=ink, fontsize=11, fontweight="bold")
     ax.text(0, 1.03, "Frozen ResNet-18; bars are 95% intervals from resampling road segments",
             transform=ax.transAxes, color="#52514e", fontsize=9)
     fig.tight_layout()
-    fig.savefig(RESULTS / "noise_ablation.png", dpi=200, facecolor=surface)
+    fig.savefig(PNG, dpi=200, facecolor=surface)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("methods", nargs="*", default=ABLATION)
     parser.add_argument("--sigmas", type=int, nargs="+", default=config.NOISE_SIGMAS)
+    parser.add_argument("--split", choices=list(TITLES), default="val")
     parser.add_argument("--plot", action="store_true", help="only redraw the figure")
     parser.add_argument("--cores", type=int, default=8,
                         help="logical CPUs this run may use (0 = all). bm3d ignores OMP_NUM_THREADS "
@@ -144,5 +158,5 @@ if __name__ == "__main__":
     if args.cores:
         psutil.Process().cpu_affinity(list(range(args.cores)))
     if not args.plot:
-        run(args.methods, args.sigmas)
-    plot()
+        run(args.methods, args.sigmas, args.split)
+    plot(args.split)

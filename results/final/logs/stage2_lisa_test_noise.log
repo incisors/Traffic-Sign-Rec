@@ -1,0 +1,19 @@
+# started 2026-12-07 01:18:09
+# python -m tsr.noise_ablation none bm3d_oracle bm3d_estimated dncnn_pretrained dncnn_finetuned --split test
+none              sigma  0  top-1 0.9803 [0.961, 0.997]  nll 0.0547  PSNR inf  SSIM 1.0000  0.00 s/call
+none              sigma 15  top-1 0.8771 [0.804, 0.924]  nll 0.5625  PSNR 24.79  SSIM 0.5851  0.00 s/call
+none              sigma 25  top-1 0.5430 [0.429, 0.645]  nll 1.5382  PSNR 20.56  SSIM 0.4079  0.00 s/call
+none              sigma 50  top-1 0.1794 [0.096, 0.248]  nll 3.0866  PSNR 15.14  SSIM 0.2081  0.00 s/call
+bm3d_oracle       sigma 15  top-1 0.9803 [0.962, 0.997]  nll 0.0607  PSNR 36.41  SSIM 0.9579  1.45 s/call
+bm3d_oracle       sigma 25  top-1 0.9656 [0.942, 0.988]  nll 0.1153  PSNR 33.31  SSIM 0.9254  1.45 s/call
+bm3d_oracle       sigma 50  top-1 0.8673 [0.804, 0.919]  nll 0.3958  PSNR 28.08  SSIM 0.8370  1.45 s/call
+bm3d_estimated    sigma 15  top-1 0.9681 [0.935, 0.991]  nll 0.0842  PSNR 36.28  SSIM 0.9562  1.44 s/call
+bm3d_estimated    sigma 25  top-1 0.9509 [0.918, 0.976]  nll 0.1536  PSNR 33.12  SSIM 0.9220  1.45 s/call
+bm3d_estimated    sigma 50  top-1 0.8501 [0.783, 0.906]  nll 0.4875  PSNR 27.91  SSIM 0.8302  1.46 s/call
+dncnn_pretrained  sigma 15  top-1 0.9754 [0.955, 0.991]  nll 0.0574  PSNR 36.34  SSIM 0.9569  0.03 s/call
+dncnn_pretrained  sigma 25  top-1 0.9582 [0.931, 0.985]  nll 0.1071  PSNR 33.23  SSIM 0.9244  0.03 s/call
+dncnn_pretrained  sigma 50  top-1 0.8796 [0.810, 0.923]  nll 0.3936  PSNR 27.98  SSIM 0.8378  0.03 s/call
+dncnn_finetuned   sigma 15  top-1 0.9828 [0.969, 0.997]  nll 0.0636  PSNR 36.89  SSIM 0.9594  0.03 s/call
+dncnn_finetuned   sigma 25  top-1 0.9681 [0.949, 0.990]  nll 0.0950  PSNR 34.15  SSIM 0.9316  0.03 s/call
+dncnn_finetuned   sigma 50  top-1 0.9140 [0.856, 0.950]  nll 0.2648  PSNR 30.28  SSIM 0.8632  0.03 s/call
+# finished 2026-12-07 02:20:55 exit 0

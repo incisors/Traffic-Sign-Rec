@@ -6,3 +6,6 @@ data/LISA/
 data/dncnn/dncnn_color_blind.pth
 data/nafnet/*.pth
 data/photos/
+
+# Our own dashcam frames (4 GB, shared outside git)
+collected/images/
