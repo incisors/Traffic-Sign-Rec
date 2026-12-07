@@ -11,7 +11,7 @@ come out of this pipeline so the numbers are comparable.
 | Artifact | Classical method | Learning-based method |
 |---|---|---|
 | A: sensor noise | BM3D | DnCNN |
-| B: motion blur | Wiener deconvolution | NAFNet |
+| [B: motion blur](#motion-blur-experiments-artifact-b) | Wiener deconvolution | NAFNet |
 
 ## The task
 
@@ -96,8 +96,10 @@ pattern; the loader removes it with a 3x3 bilinear kernel. `vid` frames are used
 
 - **Noise** (implemented): additive Gaussian, independent per colour channel,
   sigma in {15, 25, 50} on the 0-255 scale, rounded and clipped to [0, 255].
-- **Motion blur** (to do, Artifact B): `tsr.degrade.motion_blur` is a stub. Lengths are
-  {10, 20, 30} px; the angle of each frame is already fixed by `blur_angle(file)`.
+- **Motion blur** uses a centered, unit-sum linear point spread function (PSF) with a
+  travel distance of 10, 20, or 30 px. The exposure is uniformly sampled at eight
+  points per pixel and distributed bilinearly onto an odd-sized grid. Angles increase
+  clockwise from horizontal. Each RGB channel uses the same PSF and reflected borders.
 - **Combined**: blur length 20, then noise sigma 25.
 
 Every random draw is seeded by the frame's file name, so a frame always gets the same
@@ -256,6 +258,134 @@ The pretrained DnCNN weights come from [cszn/KAIR](https://github.com/cszn/KAIR)
 curl -L -o data/dncnn/dncnn_color_blind.pth https://github.com/cszn/KAIR/releases/download/v1.0/dncnn_color_blind.pth
 ```
 
+## Motion blur experiments (Artifact B)
+
+**LISA validation Top-1 accuracy (%)**, with 353 signs from 32 road segments.
+Clean accuracy is 98.02% (346/353).
+
+| Restoration | 10 px | 20 px | 30 px |
+|---|---:|---:|---:|
+| No restoration | 60.06 | 16.43 | 9.92 |
+| Oracle Wiener | 95.75 | 89.80 | 83.85 |
+| Estimated-PSF Wiener | 95.75 | 89.24 | 82.72 |
+| Adaptive Wiener | 95.75 | 89.24 | 82.72 |
+| GoPro NAFNet | 96.60 | 94.33 | 71.95 |
+| LISA-tuned NAFNet (150 updates) | 96.60 | 95.47 | 93.77 |
+
+At 30 px, fine-tuning recovered 77 additional correct predictions relative to the
+GoPro checkpoint, a gain of 21.81 percentage points (paired 95% road-segment
+bootstrap interval 13.47 to 30.33 points). Every populated Wiener bin selected
+K = 0.003. These are development-set results because K and the fine-tuned checkpoint
+were selected using validation data.
+
+![Validation accuracy at three motion blur lengths](results/motion_blur/val/accuracy.png)
+
+Run the following commands from the repository root in PowerShell. The configured
+RTX 5080 environment uses PyTorch 2.14.1 and torchvision 0.29.1 with CUDA 13.0.
+On Linux or macOS, use the Python executable from your activated environment.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -m tsr.blur_ablation none --lengths 20
+```
+
+This quick check evaluates the clean reference and 20 px blur on all 353 validation
+signs. It requires only LISA, the manifest and the shared classifier. Development
+commands default to validation. All six methods see identical blurred full frames.
+The classifier uses the same 112 px window and frozen weights as the noise experiments.
+
+### Wiener deconvolution
+
+```powershell
+& $py -m tsr.blur_ablation --tune
+& $py -m tsr.blur_ablation none oracle estimated adaptive
+```
+
+The first command searches K in {0.0003, 0.003, 0.03} on the validation split
+at all three blur lengths. It saves the global K with the most correct predictions,
+plus a per-bin lookup, in `results/motion_blur/wiener.json`. The second command
+can use the saved settings directly. The Wiener filter uses reflected margins
+before the FFT and preserves the mean brightness (unit DC gain).
+
+| Method | Information available to the restorer |
+|---|---|
+| `oracle` | The exact synthetic length and angle, with global K |
+| `estimated` | Length and angle estimated from the degraded pixels, with the same global K |
+| `adaptive` | The same blind PSF estimate, with K selected by estimated length and Haar noise level |
+
+The estimator averages log spectra from 16 Hann-windowed luminance patches across
+the frame and matches their real cepstrum against line-kernel templates (6–35 px,
+3-degree angle spacing). Adaptive bins split estimated lengths at 15 and 25 px
+and noise estimates at 1 gray level. Bins with fewer than 20 validation sign/length
+observations use global K. Only blur-only validation images contribute to tuning.
+
+### NAFNet
+
+On a fresh checkout, install `requirements.txt` after PyTorch, then download the
+official **GoPro width-32** checkpoint. The loader verifies its SHA-256. This
+workspace already has the checkpoint.
+
+```powershell
+New-Item -ItemType Directory -Force data/nafnet | Out-Null
+curl.exe -fL -o data/nafnet/NAFNet-GoPro-width32.pth "https://drive.usercontent.google.com/download?id=1Fr2QadtDCEXg6iwWX8OzeZLbHOx2t5Bj&export=download&confirm=t"
+& $py -m tsr.blur_ablation nafnet_pretrained
+& $py -m tsr.nafnet --steps 150 --batch-size 4 --check-every 50
+& $py -m tsr.blur_ablation nafnet_finetuned
+```
+
+Fine-tuning starts from GoPro each time. Each update draws four sign-centered
+96 px patches from synthetic blurred/clean pairs on **LISA train** and minimizes
+L1 loss with AdamW (learning rate 0.00005). Each pair is blurred before cropping.
+Checkpoint selection uses a fixed 48-sign validation subset with 16 signs per
+length. PSNR is measured on the central 112 px of 160 px validation patches.
+The best post-update checkpoint is saved to `data/nafnet/NAFNet-LISA-width32.pth`.
+Both NAFNet variants use the same full-frame inference path with global channel
+attention in Spandrel's base NAFNet. The upstream GoPro benchmark uses NAFNetLocal.
+[Official NAFNet models](https://github.com/megvii-research/NAFNet#results-and-pre-trained-models)
+
+### Reproduce the comparison
+
+```powershell
+& $py -m tsr.blur_ablation
+& $py -m tsr.blur_ablation --report
+```
+
+With the fitted Wiener settings and both NAFNet checkpoints present, the first
+command runs all six methods at 10, 20, and 30 px, plus the clean reference.
+A single method and length can be rerun independently. Each completed condition
+replaces its own result file. The report command regenerates the following outputs
+from the completed conditions in `results/motion_blur/val/`:
+
+- `summary.csv` contains Top-1 accuracy and its 95% road-segment bootstrap
+  interval, NLL, clean-reference window PSNR/SSIM, mean restoration seconds per
+  full frame, and blind length/angle MAE (pixels/degrees, averaged over frames).
+- `paired_differences.csv` gives the paired Top-1 differences and group-bootstrap
+  intervals for the oracle, adaptive and learning-based comparisons.
+- `accuracy.png` plots recognition accuracy by blur length. The individual
+  `.npz` records retain correctness in manifest order for further paired analyses.
+
+After the team freezes its choices, `python -m tsr.blur_ablation --split test`
+runs the same comparison once on LISA test and writes to a separate folder.
+
+### Evaluate collected photographs
+
+Create `data/photos/manifest.csv` when the clean phone images and annotations
+are ready. Keep one row per sign, with this header:
+
+```csv
+file,cls,group,x1,y1,x2,y2
+images/stop_01.jpg,stop,physical_stop_01,610,430,825,650
+```
+
+Paths are relative to the CSV. Use one of the ten LISA class names and give all
+views of the same physical sign the same group. Mark the bounding box on the
+original **upright** image in pixels, before resizing. The loader applies EXIF
+orientation, downsizes the longer edge to at most 1024 px and maps the box center
+to the resized frame before blur synthesis. Once the parameters and weights
+are frozen, run `python -m tsr.blur_ablation --split photos`. The outputs in
+`results/motion_blur/photos/` include the clean accuracy of the phone dataset
+and confidence intervals grouped by physical sign.
+
 ## Repository layout
 
 | Path | What it is |
@@ -263,7 +393,8 @@ curl -L -o data/dncnn/dncnn_color_blind.pth https://github.com/cszn/KAIR/release
 | `tsr/config.py` | every shared setting |
 | `tsr/prepare.py` | builds `data/manifest.csv` |
 | `tsr/data.py` | clean frames, window cropping, noise-level estimate, manifest loader |
-| `tsr/degrade.py` | noise, blur stub, per-frame seeding |
+| `tsr/degrade.py` | noise, motion PSF, full-frame blur, per-frame seeding |
+| `tsr/wiener.py`, `tsr/nafnet.py`, `tsr/blur_ablation.py` | motion deblurring, fine-tuning and evaluation |
 | `tsr/classifier.py` | the classifier (training script and loader) |
 | `tsr/evaluate.py` | `evaluate` and `group_ci` |
 | `tsr/denoise.py`, `tsr/dncnn_finetune.py`, `tsr/noise_ablation.py` | Artifact A |

@@ -6,6 +6,7 @@ same noise field and the same blur angle, whoever runs it and whichever method f
 import zlib
 
 import numpy as np
+from scipy.ndimage import convolve
 
 
 def _rng(file, stream):
@@ -23,9 +24,35 @@ def blur_angle(file):
     return float(_rng(file, 1).uniform(0, 180))
 
 
+def line_psf(length, angle):
+    """Integrate a uniform line exposure onto pixels by bilinear splatting.
+
+    Length is the travel distance in pixels. Zero degrees points right and
+    90 degrees points down. The odd support keeps even lengths centered.
+    """
+    if not np.isfinite(length) or length < 0 or not np.isfinite(angle):
+        raise ValueError("Expected a finite angle and a finite, nonnegative length")
+    radius = int(np.ceil(length / 2))
+    kernel = np.zeros((2 * radius + 1, 2 * radius + 1), dtype=np.float64)
+    samples = max(1, int(np.ceil(8 * length)))
+    offsets = ((np.arange(samples) + 0.5) / samples - 0.5) * length
+    theta = np.deg2rad(angle % 180)
+    x = radius + offsets * np.cos(theta)
+    y = radius + offsets * np.sin(theta)
+    ix, iy = x.astype(int), y.astype(int)
+    dx, dy = x - ix, y - iy
+    for j, wy in enumerate((1 - dy, dy)):
+        for i, wx in enumerate((1 - dx, dx)):
+            np.add.at(kernel, (np.minimum(iy + j, 2 * radius),
+                               np.minimum(ix + i, 2 * radius)), wx * wy)
+    return (kernel / kernel.sum()).astype(np.float32)
+
+
 def motion_blur(frame, length, angle):
-    """Linear motion blur with a PSF of `length` pixels at `angle` degrees."""
-    raise NotImplementedError("Artifact B: linear-PSF motion blur goes here")
+    """Blur each RGB channel with the same centered PSF and reflected borders."""
+    kernel = line_psf(length, angle)
+    blurred = convolve(frame, kernel[..., None], output=np.float32, mode="mirror")
+    return np.clip(np.rint(blurred), 0, 255).astype(np.uint8)
 
 
 def degrade(frame, file, sigma=0, blur_len=0):

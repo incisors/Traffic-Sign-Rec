@@ -28,6 +28,11 @@ def group_ci(correct, split, draws=2000):
     Pass the difference of two methods' `correct` arrays (as ints) for a paired interval
     of their accuracy difference on the same samples."""
     groups = np.array([r["group"] for r in load_manifest(split)])
+    return bootstrap_groups(correct, groups, draws)
+
+
+def bootstrap_groups(correct, groups, draws=2000):
+    """Resample road segments or physical signs while retaining their observations."""
     ids = np.unique(groups)
     hits = np.array([correct[groups == g].sum() for g in ids])
     sizes = np.array([(groups == g).sum() for g in ids])
@@ -45,10 +50,12 @@ def _restore_region(frame, r, margin, restore):
     return out
 
 
-def evaluate(restore=None, sigma=0, blur_len=0, split="test", roi_margin=None):
+def evaluate(restore=None, sigma=0, blur_len=0, split="test", roi_margin=None, *, restore_frame=None):
     """Degrade each full clean frame, restore it, crop the sign windows, classify.
 
     restore: function(uint8 HxWx3 image) -> uint8 HxWx3 image, or None for no restoration.
+    restore_frame: optional full-frame callback (image, file), for a synthetic oracle
+        or for attaching blind estimates to a file after restoration.
     roi_margin: None restores the full frame (the proposal's design). An integer restores
         only the window plus that margin around each sign, which is much faster for slow
         methods; a blind method then estimates its parameters from that region.
@@ -56,17 +63,25 @@ def evaluate(restore=None, sigma=0, blur_len=0, split="test", roi_margin=None):
     window psnr / ssim against the clean window, mean seconds per restore call, and
     `correct` (one bool per row of load_manifest(split)).
     """
-    rows = load_manifest(split)
+    return evaluate_rows(load_manifest(split), load_clean_frame, restore=restore, sigma=sigma,
+                         blur_len=blur_len, roi_margin=roi_margin, restore_frame=restore_frame)
+
+
+def evaluate_rows(rows, load_frame, *, restore=None, sigma=0, blur_len=0, roi_margin=None,
+                  restore_frame=None):
+    """Score ordered annotations with a dataset-specific clean RGB frame loader."""
+    if restore_frame is not None and (restore is not None or roi_margin is not None):
+        raise ValueError("restore_frame requires full frames and a single restoration callback")
     windows, psnrs, ssims, seconds = [], [], [], []
     file = None
     for r in rows:
         if r["file"] != file:
             file = r["file"]
-            clean = load_clean_frame(file)
+            clean = load_frame(file)
             degraded = frame = degrade(clean, file, sigma, blur_len)
-            if restore is not None and roi_margin is None:
+            if (restore is not None or restore_frame is not None) and roi_margin is None:
                 start = time.perf_counter()
-                frame = restore(degraded)
+                frame = restore_frame(degraded, file) if restore_frame is not None else restore(degraded)
                 seconds.append(time.perf_counter() - start)
         if restore is not None and roi_margin is not None:
             start = time.perf_counter()
