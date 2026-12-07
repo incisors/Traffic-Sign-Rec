@@ -74,8 +74,13 @@ Clean test accuracy is **98.0%**.
 Frames from our own dashcam (2880 x 1620): 3,795 annotations of 894 physical signs on
 36 recording days, day and night together. Signs were found with a YOLO11s detector
 fine-tuned on LISA and the labels were then checked. Each frame is downscaled to a longer
-side of 1024 px to match the largest LISA frames. `python -m tsr.collected` builds
-`data/collected_manifest.csv` and splits **by recording day**:
+side of 1024 px to match the largest LISA frames.
+
+Source: [collected data on Google Drive](https://drive.google.com/file/d/1LNyV_0VmUk_EhGbOX8uYvYeQuO41dQrJ/view?usp=sharing)
+(UCSD email accounts only).
+
+`python -m tsr.collected` builds `data/collected_manifest.csv` and splits
+**by recording day**:
 
 | Split | Signs | Frames | Use |
 |---|---|---|---|
@@ -168,6 +173,40 @@ lead over Wiener shrinks: it is significant only at 10 px (+2.5 [+1.2, +3.9]). T
 NAFNet gains about 0.8 dB of PSNR and no accuracy. Wiener has the highest PSNR at 10 px and
 the lowest accuracy of the restoration methods, so PSNR does not stand in for recognition.
 
+### Wiener deconvolution
+
+| Method | Information available to the restorer |
+|---|---|
+| `oracle` | The exact synthetic length and angle, with the global K |
+| `estimated` | Length and angle estimated from the degraded pixels, with the same global K |
+| `adaptive` | The same blind PSF estimate, with K selected by estimated length and Haar noise level |
+
+- **Filter.** Reflected margins before the FFT, and unit DC gain so the mean brightness is
+  preserved.
+- **PSF estimate.** Log spectra of 16 Hann-windowed luminance patches across the frame are
+  averaged, and their real cepstrum is matched against line-kernel templates (6-35 px,
+  3-degree angle spacing).
+- **Tuning.** `python -m tsr.blur_ablation --tune` searches K in {0.0003, 0.003, 0.03} on
+  blur-only LISA validation images at all three lengths and saves the global K with the
+  most correct predictions, plus the per-bin lookup, in `results/motion_blur/wiener.json`.
+- **Adaptive bins** split the estimated length at 15 and 25 px and the noise estimate at
+  1 grey level; bins with fewer than 20 validation observations use the global K. Every
+  populated bin selected K = 0.003.
+
+### NAFNet
+
+- **Weights.** The official GoPro width-32 checkpoint; the loader verifies its SHA-256.
+- **Fine-tuning on LISA** starts from GoPro. Each update draws four sign-centred 96 px
+  patches from synthetic blurred/clean pairs on LISA train (each frame is blurred before
+  cropping) and minimises the L1 loss with AdamW, learning rate 0.00005.
+- **Checkpoint selection** uses a fixed 48-sign validation subset, 16 signs per blur
+  length, with PSNR measured on the central 112 px of 160 px patches. The best checkpoint
+  after 150 updates is saved to `data/nafnet/NAFNet-LISA-width32.pth`.
+- **Adaptation** repeats the same procedure for 1,000 updates on `collected_train`,
+  starting from the LISA checkpoint and selecting on `collected_val`.
+- **Inference.** All variants run on the full frame with the global channel attention of
+  Spandrel's base NAFNet (the upstream GoPro benchmark uses NAFNetLocal).
+
 ## Combined: blur, then noise
 
 Each method alone, both orders of the classical chain and both orders of the
@@ -247,7 +286,9 @@ mkdir -p data/nafnet
 curl -fL -o data/nafnet/NAFNet-GoPro-width32.pth "https://drive.usercontent.google.com/download?id=1Fr2QadtDCEXg6iwWX8OzeZLbHOx2t5Bj&export=download&confirm=t"
 ```
 
-The collected frames go in `collected/images/`; they are shared outside git.
+The collected frames go in `collected/images/`; download them from the
+[Google Drive link](https://drive.google.com/file/d/1LNyV_0VmUk_EhGbOX8uYvYeQuO41dQrJ/view?usp=sharing)
+(UCSD email accounts only).
 `python -m tsr.evaluate` checks the setup: on LISA validation it must print Top-1
 0.9802, 0.7819, 0.4986, 0.1501 for sigma 0, 15, 25, 50 without restoration.
 
