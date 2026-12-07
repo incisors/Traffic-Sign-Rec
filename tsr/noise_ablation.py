@@ -90,17 +90,19 @@ def plot(split):
     CSV, _, PNG = files(split)
     with open(CSV, newline="") as f:
         rows = list(csv.DictReader(f))
-    series = [("none", "No restoration", plots.GREY),
-              ("bm3d_oracle", "BM3D, oracle σ", plots.BLUE),
-              ("bm3d_estimated", "BM3D, estimated σ", plots.BLUE),
-              ("dncnn_pretrained", "DnCNN, pretrained", plots.ORANGE),
-              ("dncnn_finetuned", "DnCNN, fine-tuned", plots.ORANGE),
-              ("dncnn_collected", "DnCNN, adapted", plots.GREEN)]
-    points = {int(sigma): {} for sigma in (0, *config.NOISE_SIGMAS)}
-    for r in rows:
-        points[int(r["sigma"])][r["method"]] = tuple(float(r[k]) for k in ("top1", "ci_lo", "ci_hi"))
-    plots.accuracy_bars(PNG, split, "denoising", [(f"Noise σ = {sigma}", points[sigma]) for sigma in config.NOISE_SIGMAS],
-                        points[0]["none"][0], series)
+    # name -> (label, colour, dash, marker)
+    series = {
+        "none": ("No restoration", plots.GREY, "-", "o"),
+        "bm3d_oracle": ("BM3D, oracle σ", plots.BLUE, plots.DASHED, "s"),
+        "bm3d_estimated": ("BM3D, estimated σ", plots.BLUE, "-", "D"),
+        "dncnn_pretrained": ("DnCNN, pretrained", plots.ORANGE, plots.DASHED, "^"),
+        "dncnn_finetuned": ("DnCNN, fine-tuned", plots.ORANGE, "-", "v"),
+        "dncnn_collected": ("DnCNN, adapted to our camera", plots.GREEN, "-", "p"),
+    }
+    points = {name: {int(r["sigma"]): tuple(float(r[k]) for k in ("top1", "ci_lo", "ci_hi"))
+                     for r in rows if r["method"] == name} for name in series}
+    plots.accuracy_lines(PNG, split, "denoising", "Noise level σ (0–255 scale)", config.NOISE_SIGMAS,
+                         points["none"][0][0], [(*series[name], points[name]) for name in series])
 
 
 if __name__ == "__main__":

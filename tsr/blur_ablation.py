@@ -143,19 +143,22 @@ def report(split):
                             raise ValueError(f"Group order differs between {a.name} and {b.name}")
                         delta = left["correct"].astype(int) - right["correct"].astype(int)
                     writer.writerow((method, reference, length, delta.mean(), *bootstrap_groups(delta, groups)))
-    series = [("none", "No restoration", plots.GREY),
-              ("oracle", "Wiener, oracle PSF", plots.BLUE),
-              ("estimated", "Wiener, estimated PSF", plots.BLUE),
-              ("adaptive", "Wiener, adaptive K", plots.BLUE),
-              ("nafnet_pretrained", "NAFNet, GoPro", plots.ORANGE),
-              ("nafnet_finetuned", "NAFNet, fine-tuned", plots.ORANGE),
-              ("nafnet_collected", "NAFNet, adapted", plots.GREEN)]
-    points = {length: {} for length in (0, *config.BLUR_LENGTHS)}
-    for r in rows:
-        points[r["length"]][r["method"]] = (r["top1"], r["ci_lo"], r["ci_hi"])
-    plots.accuracy_bars(folder / "accuracy.png", split, "deblurring",
-                        [(f"{length} px blur", points[length]) for length in config.BLUR_LENGTHS],
-                        points[0]["none"][0], series)
+    # name -> (label, colour, dash, marker)
+    series = {
+        "none": ("No restoration", plots.GREY, "-", "o"),
+        "oracle": ("Wiener, oracle PSF", plots.BLUE, plots.DASHED, "s"),
+        "estimated": ("Wiener, estimated PSF", plots.BLUE, "-", "D"),
+        "adaptive": ("Wiener, adaptive K", plots.BLUE, (0, (1, 2)), "X"),
+        "nafnet_pretrained": ("NAFNet, GoPro", plots.ORANGE, plots.DASHED, "^"),
+        "nafnet_finetuned": ("NAFNet, fine-tuned", plots.ORANGE, "-", "v"),
+        "nafnet_collected": ("NAFNet, adapted to our camera", plots.GREEN, "-", "p"),
+    }
+    points = {m: {r["length"]: (r["top1"], r["ci_lo"], r["ci_hi"]) for r in rows if r["method"] == m} for m in series}
+    if points["estimated"] and points["adaptive"] == points["estimated"]:  # identical: draw one line
+        del series["adaptive"]
+        series["estimated"] = ("Wiener, estimated PSF (= adaptive K)", *series["estimated"][1:])
+    plots.accuracy_lines(folder / "accuracy.png", split, "deblurring", "Motion blur length (px)", config.BLUR_LENGTHS,
+                         points["none"][0][0], [(*series[m], points[m]) for m in series])
     print(f"Summary and plot: {folder}")
 
 
