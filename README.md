@@ -250,19 +250,26 @@ Wiener's K was not retuned for noisy input and NAFNet was not retrained with noi
 
 ![Top-1 accuracy under blur plus noise, collected test](results/combined/collected_test.png)
 
-| Method | 20 px + sigma 25 |
-|---|---|
-| No restoration | 12.6 (16.53) |
-| BM3D, then Wiener | 24.8 (18.15) |
-| Wiener, then BM3D | 27.1 (14.75) |
-| DnCNN, then NAFNet | 39.4 (20.20) |
-| NAFNet, then DnCNN | 5.9 (5.92) |
-| DnCNN, then NAFNet (adapted) | 35.5 (20.23) |
+| Method | 10 px + sigma 15 | 20 px + sigma 25 |
+|---|---|---|
+| No restoration | 36.4 (19.20) | 12.6 (16.53) |
+| BM3D, then Wiener | 46.2 (18.40) | 24.8 (18.15) |
+| Wiener, then BM3D | 43.6 (15.75) | 27.1 (14.75) |
+| DnCNN, then NAFNet | 81.7 (22.81) | 39.4 (20.20) |
+| NAFNet, then DnCNN | 8.1 (6.18) | 5.9 (5.92) |
+| DnCNN, then NAFNet (adapted) | 82.0 (23.11) | 35.5 (20.23) |
 
-The same pattern, more clearly: the learning-based chain is 12.3 points above the better
-classical order [+7.8, +16.8], the two classical orders do not differ significantly
-(+2.3 [-1.2, +5.7]), denoising first is 33.5 points better than deblurring first
-[+29.1, +37.8], and the adapted chain is 3.9 points worse than the LISA one [-6.8, -1.2].
+The same pattern as on LISA:
+
+- Denoising first is 73.6 points better than deblurring first [+70.1, +77.0] at the milder
+  level and 33.5 points better [+29.1, +37.8] at 20 px + sigma 25.
+- The two classical orders do not differ significantly at either level
+  (+2.6 [-0.9, +6.2] and -2.3 [-5.7, +1.2], BM3D first minus Wiener first). Unlike on LISA,
+  both are above no restoration.
+- DnCNN then NAFNet is above the better classical order by 35.5 points [+31.3, +39.7] at
+  the milder level and by 12.3 points [+7.8, +16.8] at 20 px + sigma 25.
+- The adapted chain equals the LISA one at the milder level (+0.3 [-1.7, +2.3]) and is
+  3.9 points worse at 20 px + sigma 25 [-6.8, -1.2].
 
 ## Limitations
 
