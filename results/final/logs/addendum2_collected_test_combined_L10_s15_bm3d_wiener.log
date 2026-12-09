@@ -1,0 +1,4 @@
+# started 2026-12-07 15:48:48
+# python -m tsr.combined_ablation bm3d_wiener --split collected_test --blur-len 10 --sigma 15
+collected_test L=10 sigma=15 bm3d_wiener           top-1 0.4623 [0.425, 0.501]  nll 2.0572  PSNR 18.40  SSIM 0.4262
+# finished 2026-12-07 17:47:47 exit 0
