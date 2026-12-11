@@ -114,7 +114,7 @@ Each window is cut from the photo, aligned to the original and downscaled from 4
 112 px. The noisy photo is also about 1.4 times brighter than the clean one (ISO x time is
 1.67 times larger).
 
-The set is distributed as `phone_pairs.zip` (200 MB) alongside the collected data and
+Source: [phone_pairs.zip on Google Drive](https://drive.google.com/file/d/1jFAiU-MpmAwdUTZVA0FeVAPVSrhnYyQs/view?usp=sharing) (200 MB). It
 unpacks to `collected/phone_pairs/`: the eight photos (`raw/`), the four sheets that were
 shown on the monitor (`sheets/`), the windows and their table (`pairs.csv`). The scripts
 that made the sheets and cut the windows from the photos are in `tools/phone_pairs/`.
@@ -386,8 +386,9 @@ curl -fL -o data/nafnet/NAFNet-GoPro-width32.pth "https://drive.usercontent.goog
 
 The collected frames go in `collected/images/`; download them from the
 [Google Drive link](https://drive.google.com/file/d/1LNyV_0VmUk_EhGbOX8uYvYeQuO41dQrJ/view?usp=sharing)
-(UCSD email accounts only). The real-noise pairs, `phone_pairs.zip`, are shared in the same
-place and unpack to `collected/phone_pairs/`.
+(UCSD email accounts only). The real-noise pairs are in
+[phone_pairs.zip](https://drive.google.com/file/d/1jFAiU-MpmAwdUTZVA0FeVAPVSrhnYyQs/view?usp=sharing),
+which unpacks to `collected/phone_pairs/`.
 `python -m tsr.evaluate` checks the setup: on LISA validation it must print Top-1
 0.9802, 0.7819, 0.4986, 0.1501 for sigma 0, 15, 25, 50 without restoration.
 
