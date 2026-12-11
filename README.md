@@ -19,7 +19,8 @@ a classical method with a learning-based one for each artifact, alone and combin
 - Adapting the networks to our own camera raises PSNR but does not raise accuracy.
 - On real sensor noise (phone photos at ISO 12000) every method wins back only about half
   of the loss, 75.0% to 81-85% against 92.2% for the low-ISO photo, and the learning-based
-  methods are no longer ahead of BM3D.
+  methods are no longer ahead of BM3D. With blur added, a denoiser alone does as well as
+  any chain.
 
 ## Experimental setup
 
@@ -345,6 +346,38 @@ The same pattern as on LISA:
 - The adapted chain equals the LISA one at the milder level (+0.3 [-1.7, +2.3]) and is
   3.9 points worse at 20 px + sigma 25 [-6.8, -1.2].
 
+**Real sensor noise** (128 [real-noise pairs](#real-noise-pairs), low-ISO photo 92.2%)
+
+The low-ISO window is blurred with the same PSF, then the noise of the high-ISO photo of
+the same window is added (that photo minus the exposure-matched low-ISO one). Restoration
+runs on the 112 px window, and PSNR is measured as in the real-noise experiment of Artifact A.
+
+![Top-1 accuracy under blur plus real sensor noise](results/real_combined/accuracy.png)
+
+| Method | 10 px + real noise | 20 px + real noise |
+|---|---|---|
+| No restoration | 28.9 (21.14) | 21.1 (20.04) |
+| BM3D only | 55.5 (22.80) | 31.2 (21.27) |
+| Wiener only | 10.9 (16.58) | 7.8 (16.66) |
+| BM3D, then Wiener | 13.3 (17.15) | 14.1 (17.41) |
+| Wiener, then BM3D | 15.6 (17.21) | 14.8 (17.32) |
+| DnCNN only | 60.2 (23.32) | 32.0 (21.62) |
+| NAFNet only | 10.9 (16.07) | 10.9 (16.06) |
+| DnCNN, then NAFNet | 57.0 (23.72) | 34.4 (22.03) |
+| NAFNet, then DnCNN | 12.5 (16.09) | 10.9 (16.09) |
+| DnCNN, then NAFNet (adapted) | 25.8 (18.67) | 21.1 (18.03) |
+
+- Denoising first is still far better than deblurring first: +44.5 points [+34.4, +54.7]
+  at 10 px and +23.4 [+14.1, +33.6] at 20 px.
+- NAFNet no longer adds anything after DnCNN: the chain against DnCNN alone is
+  -3.1 [-10.9, +5.5] and +2.3 [-7.0, +11.7], and against BM3D alone +1.6 [-6.2, +10.2] and
+  +3.1 [-6.2, +13.3]. With synthetic noise the same chain reached 82-86% at 10 px; here it
+  stops at 57%, because the denoisers leave part of the real noise behind.
+- Both classical chains are about 40 points below BM3D alone at 10 px
+  (-42.2 [-50.8, -33.6] and -39.8 [-49.2, -30.5]) and 16-17 points below at 20 px.
+- The adapted chain is 31.2 points worse than the LISA one at 10 px [-40.6, -22.7] and
+  13.3 points worse at 20 px [-22.7, -4.7].
+
 ## Limitations
 
 - Wiener's K was tuned on noise-free images and NAFNet never saw noise in training, so part
@@ -406,6 +439,7 @@ python -m tsr.combined_ablation --split test                          # 20 px + 
 python -m tsr.combined_ablation --split test --blur-len 10 --sigma 15
 python -m tsr.combined_ablation --split test --plot                   # results/combined/test.png
 python -m tsr.real_noise                     # needs phone_pairs.zip unpacked in collected/
+python -m tsr.real_combined                  # blur plus the real noise, same data
 python -m tsr.report                         # gathers every run into results/final/
 ```
 
@@ -421,7 +455,7 @@ an RTX 4080.
 | `results/final/all_runs.csv` | one row per run: split, degradation level, method, weights, scores, source file |
 | `results/final/paired_differences.csv` | accuracy differences between methods on the same samples |
 | `results/final/logs/` | the command and the start and finish time of every evaluation job |
-| `results/noise_ablation*`, `results/motion_blur/`, `results/combined/`, `results/real_noise/` | raw outputs per experiment, with per-sample outcomes |
+| `results/noise_ablation*`, `results/motion_blur/`, `results/combined/`, `results/real_noise/`, `results/real_combined/` | raw outputs per experiment, with per-sample outcomes |
 
 ## Repository layout
 
@@ -433,7 +467,7 @@ an RTX 4080.
 | `tsr/classifier.py`, `tsr/evaluate.py` | the frozen classifier, `evaluate` and `group_ci` |
 | `tsr/denoise.py`, `tsr/dncnn_finetune.py`, `tsr/noise_ablation.py`, `tsr/real_noise.py` | Artifact A |
 | `tsr/wiener.py`, `tsr/nafnet.py`, `tsr/blur_ablation.py` | Artifact B |
-| `tsr/combined_ablation.py` | the combined experiment |
+| `tsr/combined_ablation.py`, `tsr/real_combined.py` | the combined experiment |
 | `tsr/plots.py` | the shared figure style |
 | `tsr/report.py` | collects all results into `results/final/` |
 | `tools/phone_pairs/` | how the real-noise pairs were made: the screen sheets, and cutting the windows from the photos (needs `opencv-python`) |

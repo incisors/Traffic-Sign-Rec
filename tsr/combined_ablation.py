@@ -28,6 +28,16 @@ RESULTS = config.ROOT / "results" / "combined"
 COLUMNS = ["method", "blur_len", "sigma", "top1", "ci_lo", "ci_hi", "nll", "psnr", "ssim"]
 METHODS = ["none", "bm3d", "wiener", "bm3d_wiener", "wiener_bm3d",
            "dncnn", "nafnet", "dncnn_nafnet", "nafnet_dncnn"]
+SERIES = [("none", "No restoration", plots.GREY),
+          ("bm3d", "BM3D only", plots.BLUE),
+          ("wiener", "Wiener only", plots.BLUE),
+          ("bm3d_wiener", "BM3D → Wiener", plots.BLUE),
+          ("wiener_bm3d", "Wiener → BM3D", plots.BLUE),
+          ("dncnn", "DnCNN only", plots.ORANGE),
+          ("nafnet", "NAFNet only", plots.ORANGE),
+          ("dncnn_nafnet", "DnCNN → NAFNet", plots.ORANGE),
+          ("nafnet_dncnn", "NAFNet → DnCNN", plots.ORANGE),
+          ("dncnn_nafnet_adapted", "DnCNN → NAFNet, adapted", plots.GREEN)]  # (method, label, colour) for the figures
 
 
 def restorer(method):
@@ -101,21 +111,11 @@ def plot(split):
             for r in csv.DictReader(f):
                 levels.setdefault((int(r["blur_len"]), int(r["sigma"])), {})[r["method"]] = tuple(
                     float(r[k]) for k in ("top1", "ci_lo", "ci_hi"))
-    series = [("none", "No restoration", plots.GREY),
-              ("bm3d", "BM3D only", plots.BLUE),
-              ("wiener", "Wiener only", plots.BLUE),
-              ("bm3d_wiener", "BM3D → Wiener", plots.BLUE),
-              ("wiener_bm3d", "Wiener → BM3D", plots.BLUE),
-              ("dncnn", "DnCNN only", plots.ORANGE),
-              ("nafnet", "NAFNet only", plots.ORANGE),
-              ("dncnn_nafnet", "DnCNN → NAFNet", plots.ORANGE),
-              ("nafnet_dncnn", "NAFNet → DnCNN", plots.ORANGE),
-              ("dncnn_nafnet_adapted", "DnCNN → NAFNet, adapted", plots.GREEN)]
     with open(noise_files(split)[0], newline="") as f:  # the sigma 0 row of the noise table
         clean = float(next(r for r in csv.DictReader(f) if r["sigma"] == "0")["top1"])
     plots.accuracy_bars(RESULTS / f"{split}.png", split, "blur and noise",
                         [(f"{blur_len} px blur + σ {sigma}", values) for (blur_len, sigma), values in sorted(levels.items())],
-                        clean, series, note="blur first, then noise; ")
+                        clean, SERIES, note="blur first, then noise; ")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
     python -m tsr.report
 
 Reads the result files written by tsr.noise_ablation, tsr.blur_ablation,
-tsr.combined_ablation and tsr.real_noise and writes
+tsr.combined_ablation, tsr.real_noise and tsr.real_combined and writes
     all_runs.csv            one row per run with its full configuration and scores
     paired_differences.csv  accuracy differences between methods on the same samples
     RESULTS.md              the frozen configuration, the decisions and every table
@@ -14,7 +14,7 @@ import subprocess
 
 import numpy as np
 
-from . import config, noise_ablation, real_noise
+from . import config, noise_ablation, real_combined, real_noise
 from .blur_ablation import RESULTS as BLUR_RESULTS, SETTINGS
 from .combined_ablation import RESULTS as COMBINED_RESULTS
 from .data import load_manifest
@@ -177,7 +177,37 @@ def real_noise_runs():
             "| method | reference | difference [95% interval] | gained / lost |", "|---|---|---|---|"]
     out += [f"| `{d['method']}` | `{d['reference']}` | {100 * d['delta_top1']:+.1f} [{100 * d['ci_lo']:+.1f}, "
             f"{100 * d['ci_hi']:+.1f}] | {d['gained']} / {d['lost']} |" for d in differences]
-    return runs, differences, out
+    table = real_combined.RESULTS / "summary.csv"
+    if not table.exists():
+        return runs, differences, out
+    source = table.relative_to(config.ROOT).as_posix()
+    combined = [dict(stage="4 real noise", dataset=dataset, split="phone_pairs", samples=r["samples"],
+                     experiment="real_combined", blur_len=r["blur_len"], sigma="", method=r["method"],
+                     description=METHODS["combined"][r["method"]][0], weights=METHODS["combined"][r["method"]][1],
+                     scope="112 px window" if r["method"] != "none" else "", top1=r["top1"], ci_lo=r["ci_lo"],
+                     ci_hi=r["ci_hi"], nll=r["nll"], psnr=r["psnr"], ssim=r["ssim"], seconds="", source=source)
+                for r in read(table)]
+    steps = [dict(dataset=dataset, split="phone_pairs", experiment="real_combined", blur_len=d["blur_len"], sigma="",
+                  method=d["method"], reference=d["reference"], delta_top1=float(d["delta_top1"]),
+                  ci_lo=float(d["ci_lo"]), ci_hi=float(d["ci_hi"]), gained=d["gained"], lost=d["lost"])
+             for d in read(real_combined.RESULTS / "paired_differences.csv")]
+    levels = list(dict.fromkeys(r["blur_len"] for r in combined))
+    out += ["", f"## {dataset}: combined, blur plus real noise", "",
+            "The low-ISO window is blurred, then the noise of the high-ISO photo of the same window is added. "
+            "Top-1 % [95% interval] / PSNR dB", "",
+            "| method | description | " + " | ".join(f"L {v} + real noise" for v in levels) + " |",
+            "|---|---|" + "---|" * len(levels)]
+    for method in dict.fromkeys(r["method"] for r in combined):
+        cells = {r["blur_len"]: f"{100 * float(r['top1']):.1f} [{100 * float(r['ci_lo']):.1f}, "
+                                f"{100 * float(r['ci_hi']):.1f}] / {float(r['psnr']):.2f}"
+                 for r in combined if r["method"] == method}
+        out.append(f"| `{method}` | {METHODS['combined'][method][0]} | " + " | ".join(cells[v] for v in levels) + " |")
+    out += ["", "Paired top-1 differences in points (method minus reference, same samples):", "",
+            "| method | reference | level | difference [95% interval] | gained / lost |", "|---|---|---|---|---|"]
+    out += [f"| `{d['method']}` | `{d['reference']}` | L {d['blur_len']} | {100 * d['delta_top1']:+.1f} "
+            f"[{100 * d['ci_lo']:+.1f}, {100 * d['ci_hi']:+.1f}] | {d['gained']} / {d['lost']} |"
+            for d in sorted(steps, key=lambda d: real_combined.CONTRASTS.index((d["method"], d["reference"])))]
+    return runs + combined, differences + steps, out
 
 
 def sha256(path):
