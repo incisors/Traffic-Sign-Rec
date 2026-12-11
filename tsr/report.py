@@ -2,8 +2,8 @@
 
     python -m tsr.report
 
-Reads the result files written by tsr.noise_ablation, tsr.blur_ablation and
-tsr.combined_ablation and writes
+Reads the result files written by tsr.noise_ablation, tsr.blur_ablation,
+tsr.combined_ablation and tsr.real_noise and writes
     all_runs.csv            one row per run with its full configuration and scores
     paired_differences.csv  accuracy differences between methods on the same samples
     RESULTS.md              the frozen configuration, the decisions and every table
@@ -14,7 +14,7 @@ import subprocess
 
 import numpy as np
 
-from . import config, noise_ablation
+from . import config, noise_ablation, real_noise
 from .blur_ablation import RESULTS as BLUR_RESULTS, SETTINGS
 from .combined_ablation import RESULTS as COMBINED_RESULTS
 from .data import load_manifest
@@ -149,6 +149,37 @@ def chain_orders(runs):
                 best=max(float(r["top1"]) for r in main.values()))
 
 
+def real_noise_runs():
+    """-> (runs, differences, markdown lines) of tsr.real_noise; empty before it has been run."""
+    table = real_noise.RESULTS / "summary.csv"
+    if not table.exists():
+        return [], [], []
+    dataset, source = "Phone pairs (real noise)", table.relative_to(config.ROOT).as_posix()
+    runs = [dict(stage="4 real noise", dataset=dataset, split="phone_pairs", samples=r["samples"],
+                 experiment="real_noise", blur_len=0, sigma="", method=r["method"],
+                 description=real_noise.METHODS[r["method"]][0], weights=METHODS["noise"].get(r["method"], ("", ""))[1],
+                 scope="112 px window" if r["method"] in real_noise.RESTORED else "", top1=r["top1"],
+                 ci_lo=r["ci_lo"], ci_hi=r["ci_hi"], nll=r["nll"], psnr=r["psnr"], ssim=r["ssim"],
+                 seconds=r["seconds"], source=source) for r in read(table)]
+    differences = [dict(dataset=dataset, split="phone_pairs", experiment="real_noise", blur_len=0, sigma="",
+                        method=d["method"], reference=d["reference"], delta_top1=float(d["delta_top1"]),
+                        ci_lo=float(d["ci_lo"]), ci_hi=float(d["ci_hi"]), gained=d["gained"], lost=d["lost"])
+                   for d in read(real_noise.RESULTS / "paired_differences.csv")]
+    out = ["", f"## {dataset}: {runs[0]['samples']} collected sign windows, stage 4", "",
+           f"Each window was shown on a monitor and photographed twice: `clean` at {real_noise.CAPTURE['clean']}, "
+           f"the noisy input at {real_noise.CAPTURE['noisy']}. No noise is added. Restoration runs on the 112 px "
+           "window. PSNR is against the low-ISO photo after fitting one gain and offset per channel, because the "
+           "two photos differ in exposure.", "",
+           "| method | description | top-1 % [95% interval] | PSNR dB |", "|---|---|---|---|"]
+    out += [f"| `{r['method']}` | {r['description']} | {100 * float(r['top1']):.1f} [{100 * float(r['ci_lo']):.1f}, "
+            f"{100 * float(r['ci_hi']):.1f}] | {float(r['psnr']):.2f} |" for r in runs]
+    out += ["", "Paired top-1 differences in points (method minus reference, same samples):", "",
+            "| method | reference | difference [95% interval] | gained / lost |", "|---|---|---|---|"]
+    out += [f"| `{d['method']}` | `{d['reference']}` | {100 * d['delta_top1']:+.1f} [{100 * d['ci_lo']:+.1f}, "
+            f"{100 * d['ci_hi']:+.1f}] | {d['gained']} / {d['lost']} |" for d in differences]
+    return runs, differences, out
+
+
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.exists() else "missing"
 
@@ -222,13 +253,15 @@ def main():
     FINAL.mkdir(parents=True, exist_ok=True)
     runs, correct = collect()
     differences = paired(correct)
-    for name, rows in (("all_runs.csv", runs), ("paired_differences.csv", differences)):
+    real_runs, real_differences, real_lines = real_noise_runs()
+    for name, rows in (("all_runs.csv", runs + real_runs), ("paired_differences.csv", differences + real_differences)):
         with open(FINAL / name, "w", newline="") as f:
             writer = csv.DictWriter(f, list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
-    (FINAL / "RESULTS.md").write_text(markdown(runs, differences), encoding="utf-8")
-    print(f"{len(runs)} runs, {len(differences)} paired differences -> {FINAL}")
+    (FINAL / "RESULTS.md").write_text(markdown(runs, differences) + "\n".join(real_lines) + "\n" * bool(real_lines),
+                                      encoding="utf-8")
+    print(f"{len(runs + real_runs)} runs, {len(differences + real_differences)} paired differences -> {FINAL}")
     print("stage 1 decisions:", chain_orders(runs))
 
 

@@ -1,0 +1,11 @@
+# started 2026-12-10 19:55:20
+# python -m tsr.real_noise
+digital           top-1 0.9531 [0.914, 0.984]  test-only 0.9516  nll 0.1532  PSNR 28.96  SSIM 0.9016  0.000 s/window
+clean             top-1 0.9219 [0.875, 0.961]  test-only 0.9194  nll 0.2471  PSNR inf  SSIM 1.0000  0.000 s/window
+none              top-1 0.7500 [0.672, 0.821]  test-only 0.7419  nll 0.9399  PSNR 24.10  SSIM 0.5744  0.000 s/window
+bm3d_measured     top-1 0.8516 [0.789, 0.906]  test-only 0.8468  nll 0.6389  PSNR 28.61  SSIM 0.8084  0.805 s/window
+bm3d_estimated    top-1 0.8281 [0.758, 0.891]  test-only 0.8226  nll 0.7097  PSNR 27.65  SSIM 0.7670  0.805 s/window
+dncnn_pretrained  top-1 0.8125 [0.742, 0.875]  test-only 0.8065  nll 0.6868  PSNR 26.97  SSIM 0.6927  0.001 s/window
+dncnn_finetuned   top-1 0.8359 [0.773, 0.898]  test-only 0.8306  nll 0.6577  PSNR 28.77  SSIM 0.7979  0.001 s/window
+dncnn_collected   top-1 0.8125 [0.742, 0.883]  test-only 0.8065  nll 0.6986  PSNR 27.05  SSIM 0.7014  0.001 s/window
+# finished 2026-12-10 19:59:02 exit 0

@@ -9,3 +9,4 @@ data/photos/
 
 # Our own dashcam frames (4 GB, shared outside git)
 collected/images/
+collected/phone_pairs/

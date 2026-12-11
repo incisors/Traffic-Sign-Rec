@@ -1,0 +1,16 @@
+method,reference,delta_top1,ci_lo,ci_hi,gained,lost
+none,clean,-0.171875,-0.25,-0.09375,3,25
+bm3d_measured,none,0.1015625,0.046875,0.15625,14,1
+bm3d_estimated,none,0.078125,0.0390625,0.12519531249999893,10,0
+dncnn_pretrained,none,0.0625,0.0234375,0.109375,8,0
+dncnn_finetuned,none,0.0859375,0.0390625,0.140625,11,0
+dncnn_collected,none,0.0625,0.015625,0.1171875,9,1
+bm3d_measured,clean,-0.0703125,-0.1328125,-0.015625,3,12
+bm3d_estimated,clean,-0.09375,-0.15625,-0.03125,3,15
+dncnn_pretrained,clean,-0.109375,-0.171875,-0.046875,3,17
+dncnn_finetuned,clean,-0.0859375,-0.1484375,-0.0234375,4,15
+dncnn_collected,clean,-0.109375,-0.1796875,-0.046875,3,17
+bm3d_estimated,bm3d_measured,-0.0234375,-0.0546875,0.0078125,1,4
+dncnn_finetuned,dncnn_pretrained,0.0234375,0.0,0.0546875,3,0
+dncnn_finetuned,bm3d_estimated,0.0078125,-0.0390625,0.0546875,5,4
+dncnn_collected,dncnn_finetuned,-0.0234375,-0.0546875,0.0078125,1,4

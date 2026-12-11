@@ -14,9 +14,11 @@ FAMILIES = [("No restoration", GREY), ("Classical", BLUE), ("Learning-based", OR
             ("Learning-based, adapted to our camera", GREEN)]
 
 
-def _heading(fig, split, what, note, height):
-    groups = "signs" if split.startswith("collected") else "road segments"
-    fig.suptitle(f"Sign recognition after {what}, {TITLES[split]} ({len(load_manifest(split))} signs)",
+def _heading(fig, split, what, note, height, where=None):
+    """`where` replaces the name and size of `split` for data that is not a manifest split."""
+    groups = "signs" if where or split.startswith("collected") else "road segments"
+    where = where or f"{TITLES[split]} ({len(load_manifest(split))} signs)"
+    fig.suptitle(f"Sign recognition after {what}, {where}",
                  x=0.01, y=1 - 0.1 / height, ha="left", va="top", color=INK, fontsize=11, fontweight="bold")
     fig.text(0.01, 1 - 0.38 / height, f"Frozen ResNet-18; {note}95% intervals from resampling {groups}",
              color=SOFT, fontsize=9, va="top")
@@ -85,13 +87,14 @@ def accuracy_lines(path, split, what, xlabel, levels, clean, series):
     plt.close(fig)
 
 
-def accuracy_bars(path, split, what, panels, clean, rows, note=""):
+def accuracy_bars(path, split, what, panels, clean, rows, note="", where=None):
     """Horizontal bars with their 95% intervals.
 
     panels  (panel title, {method: (top1, ci_lo, ci_hi)}) per degradation level, fractions
     clean   top-1 on clean frames (fraction), drawn as the dotted reference
     rows    (method, label, colour) from top to bottom; methods without a result are left out
     note    extra words for the line under the title
+    where   see _heading
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -131,7 +134,7 @@ def accuracy_bars(path, split, what, panels, clean, rows, note=""):
                [label for label, c in FAMILIES if c in used], frameon=False, labelcolor=INK, loc="lower left",
                bbox_to_anchor=(0.01, 0.0), ncol=columns, handlelength=1.2, columnspacing=1.4, fontsize=9)
     _heading(fig, split, what, f"{note}dotted line is the clean accuracy ({100 * clean:.1f}%); black lines are ",
-             height)
+             height, where)
     fig.tight_layout(rect=(0, legend / height, 1, 1 - 0.48 / height))
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)

@@ -148,3 +148,18 @@ Collected test,collected_test,combined,20,25,dncnn_nafnet,nafnet_dncnn,0.3347826
 Collected test,collected_test,combined,20,25,dncnn_nafnet,bm3d_wiener,0.1463768115942029,0.10289855072463767,0.19130434782608696,189,88
 Collected test,collected_test,combined,20,25,dncnn_nafnet,wiener_bm3d,0.12318840579710146,0.0782608695652174,0.1681159420289855,177,92
 Collected test,collected_test,combined,20,25,dncnn_nafnet_adapted,dncnn_nafnet,-0.0391304347826087,-0.06811594202898551,-0.011594202898550725,36,63
+Phone pairs (real noise),phone_pairs,real_noise,0,,none,clean,-0.171875,-0.25,-0.09375,3,25
+Phone pairs (real noise),phone_pairs,real_noise,0,,bm3d_measured,none,0.1015625,0.046875,0.15625,14,1
+Phone pairs (real noise),phone_pairs,real_noise,0,,bm3d_estimated,none,0.078125,0.0390625,0.12519531249999893,10,0
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_pretrained,none,0.0625,0.0234375,0.109375,8,0
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_finetuned,none,0.0859375,0.0390625,0.140625,11,0
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_collected,none,0.0625,0.015625,0.1171875,9,1
+Phone pairs (real noise),phone_pairs,real_noise,0,,bm3d_measured,clean,-0.0703125,-0.1328125,-0.015625,3,12
+Phone pairs (real noise),phone_pairs,real_noise,0,,bm3d_estimated,clean,-0.09375,-0.15625,-0.03125,3,15
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_pretrained,clean,-0.109375,-0.171875,-0.046875,3,17
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_finetuned,clean,-0.0859375,-0.1484375,-0.0234375,4,15
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_collected,clean,-0.109375,-0.1796875,-0.046875,3,17
+Phone pairs (real noise),phone_pairs,real_noise,0,,bm3d_estimated,bm3d_measured,-0.0234375,-0.0546875,0.0078125,1,4
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_finetuned,dncnn_pretrained,0.0234375,0.0,0.0546875,3,0
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_finetuned,bm3d_estimated,0.0078125,-0.0390625,0.0546875,5,4
+Phone pairs (real noise),phone_pairs,real_noise,0,,dncnn_collected,dncnn_finetuned,-0.0234375,-0.0546875,0.0078125,1,4

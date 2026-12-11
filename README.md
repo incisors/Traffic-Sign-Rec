@@ -17,6 +17,9 @@ a classical method with a learning-based one for each artifact, alone and combin
 - For blur plus noise, only denoising first and deblurring second works, and only the
   learning-based chain (DnCNN then NAFNet) does it well. Adding Wiener to BM3D makes it worse.
 - Adapting the networks to our own camera raises PSNR but does not raise accuracy.
+- On real sensor noise (phone photos at ISO 12000) every method wins back only about half
+  of the loss, 75.0% to 81-85% against 92.2% for the low-ISO photo, and the learning-based
+  methods are no longer ahead of BM3D.
 
 ## Experimental setup
 
@@ -31,7 +34,8 @@ clean full frame -> degrade (noise / blur / both) -> restore
   training windows, then frozen (`data/classifier.pt`). The 112 px window is centred on the
   sign and upsampled 2x inside the model. Any change in accuracy therefore comes from the
   degradation and the restoration.
-- **Degradations** (`tsr.degrade`), all synthetic and seeded by the file name:
+- **Degradations** (`tsr.degrade`), synthetic and seeded by the file name, except for the
+  real-noise photos of Artifact A:
   - noise: additive Gaussian, sigma in {15, 25, 50} on the 0-255 scale;
   - motion blur: linear PSF of length 10, 20 or 30 px at a per-frame angle;
   - combined: blur first, then noise, at 20 px + sigma 25 and at 10 px + sigma 15.
@@ -91,6 +95,24 @@ Source: [collected data on Google Drive](https://drive.google.com/file/d/1LNyV_0
 Validation and test keep one frame per sign, the one whose sign is closest in size to the
 median LISA sign (45 px). Clean test accuracy is **96.1%** with the LISA-trained classifier.
 
+### Real-noise pairs
+
+128 daytime sign windows from the collected data (124 from `collected_test`, 4 speedLimit35
+from `collected_train`; 13-14 per class, 3 for yield), each shown on a 4K monitor and
+photographed twice with a phone. No noise is added: the noise is that of the sensor.
+
+| | Clean photo | Noisy photo |
+|---|---|---|
+| ISO | 54 | 12000 |
+| Shutter | 1/30 s | 1/4000 s |
+| Noise std on flat grey patches, window scale | 1.4 (1.1-1.8) | 18.6 (16.2-21.1) |
+
+Phone: iPhone 17 Pro Max, with the Halide Mark II camera app for manual ISO and shutter.
+Each window is cut from the photo, aligned to the original and downscaled from 448 to
+112 px. The noisy photo is also about 1.4 times brighter than the clean one (ISO x time is
+1.67 times larger). The pairs are in `collected/phone_pairs/`, which is not in the
+repository.
+
 ## Artifact A: noise
 
 - **BM3D** (`bm3d` package) on the sign window plus a 64 px margin. *Oracle* is given the
@@ -135,6 +157,52 @@ The ranking is the same. The fine-tuned DnCNN beats estimated-sigma BM3D at ever
 (+1.4, +2.3, +4.3 points, all intervals exclude zero). The adapted DnCNN gains 1.6-2.2 dB
 of PSNR over the fine-tuned one but no accuracy, and is 1.6 points worse at sigma 25
 [-2.8, -0.6].
+
+### Real sensor noise
+
+The same methods and weights on the [real-noise pairs](#real-noise-pairs), with nothing
+tuned on them. Three things differ from the synthetic experiments:
+
+- the input is the high-ISO photo and the reference is the low-ISO photo of the same window;
+- only the 112 px window exists, so BM3D has no margin and DnCNN sees no full frame;
+- there is no true sigma, so the oracle row is replaced by BM3D with the sigma measured on
+  the flat grey patches of the same photo (18.1-19.3).
+
+PSNR is against the low-ISO photo after fitting one gain and offset per channel, because
+the two photos differ in exposure.
+
+![Top-1 accuracy on real sensor noise](results/real_noise/accuracy.png)
+
+| Input or method | Top-1 % [95% interval] | PSNR dB |
+|---|---|---|
+| Original window, not photographed | 95.3 [91.4, 98.4] | |
+| Low-ISO photo (clean) | 92.2 [87.5, 96.1] | |
+| High-ISO photo, no restoration | 75.0 [67.2, 82.1] | 24.10 |
+| BM3D, sigma measured on grey patches | 85.2 [78.9, 90.6] | 28.61 |
+| BM3D, estimated sigma | 82.8 [75.8, 89.1] | 27.65 |
+| DnCNN, pretrained | 81.2 [74.2, 87.5] | 26.97 |
+| DnCNN, LISA fine-tuned | 83.6 [77.3, 89.8] | 28.77 |
+| DnCNN, adapted | 81.2 [74.2, 88.3] | 27.05 |
+
+![Examples of the real-noise pairs and the restored windows](results/real_noise/examples.png)
+
+- Photographing the screen costs 3.1 points and the sensor noise another 17.2
+  [-25.0, -9.4].
+- Every method improves on no restoration (+6.2 to +10.2 points, all intervals exclude
+  zero), and every method stays below the low-ISO photo (-7.0 to -10.9 points, all
+  intervals exclude zero). With synthetic noise of a similar strength (sigma 15-25) the
+  same methods came back to within 2.3 points of clean.
+- The methods cannot be told apart: fine-tuned DnCNN against estimated-sigma BM3D is
+  +0.8 [-3.9, +5.5], against the pretrained DnCNN +2.3 [+0.0, +5.5], and the adapted DnCNN
+  against the fine-tuned one is -2.3 [-5.5, +0.8]. The lead of the fine-tuned DnCNN on
+  synthetic noise does not carry over.
+- Leaving out the 4 windows from `collected_train` changes no row by more than 0.8 points.
+
+The noise here is not the white Gaussian noise that DnCNN was trained on and that BM3D
+assumes. Measured as the noisy window minus the exposure-matched clean one, it is
+stronger in red and blue than in green (std 22.6, 20.1 and 17.4) and
+correlated between the colour channels (0.42-0.56), so part of it survives as colour
+blotches, visible in the examples above.
 
 ## Artifact B: motion blur
 
@@ -281,6 +349,9 @@ The same pattern as on LISA:
   physical sign can appear on different days in `collected_train` and `collected_test`.
   A check of the labels found 8 wrong ones among the 3,795 annotations; they were left in place.
 - The classical methods have no adapted version: the adaptive Wiener equals the plain one.
+- The real-noise pairs are photos of a monitor, not of the street: the scene content has
+  already passed through our dashcam, and the two photos of a pair differ in exposure as
+  well as in noise. With 128 windows the intervals are 4 to 8 points wide on each side.
 
 ## Reproducing
 
@@ -326,6 +397,7 @@ python -m tsr.blur_ablation --split test
 python -m tsr.combined_ablation --split test                          # 20 px + sigma 25
 python -m tsr.combined_ablation --split test --blur-len 10 --sigma 15
 python -m tsr.combined_ablation --split test --plot                   # results/combined/test.png
+python -m tsr.real_noise                     # needs collected/phone_pairs/
 python -m tsr.report                         # gathers every run into results/final/
 ```
 
@@ -341,7 +413,7 @@ an RTX 4080.
 | `results/final/all_runs.csv` | one row per run: split, degradation level, method, weights, scores, source file |
 | `results/final/paired_differences.csv` | accuracy differences between methods on the same samples |
 | `results/final/logs/` | the command and the start and finish time of every evaluation job |
-| `results/noise_ablation*`, `results/motion_blur/`, `results/combined/` | raw outputs per experiment, with per-sample outcomes |
+| `results/noise_ablation*`, `results/motion_blur/`, `results/combined/`, `results/real_noise/` | raw outputs per experiment, with per-sample outcomes |
 
 ## Repository layout
 
@@ -351,7 +423,7 @@ an RTX 4080.
 | `tsr/prepare.py`, `tsr/collected.py` | build the LISA and the collected sample lists |
 | `tsr/data.py`, `tsr/degrade.py` | clean frames, window cropping, noise and blur |
 | `tsr/classifier.py`, `tsr/evaluate.py` | the frozen classifier, `evaluate` and `group_ci` |
-| `tsr/denoise.py`, `tsr/dncnn_finetune.py`, `tsr/noise_ablation.py` | Artifact A |
+| `tsr/denoise.py`, `tsr/dncnn_finetune.py`, `tsr/noise_ablation.py`, `tsr/real_noise.py` | Artifact A |
 | `tsr/wiener.py`, `tsr/nafnet.py`, `tsr/blur_ablation.py` | Artifact B |
 | `tsr/combined_ablation.py` | the combined experiment |
 | `tsr/plots.py` | the shared figure style |
@@ -366,7 +438,7 @@ an RTX 4080.
 | Split by video sequence | Split by road segment | There are only 17 videos and one holds 27% of the samples |
 | 10-15 classes, 3,000-5,000 samples | 10 classes, 2,536 samples | Only 3,633 signs are at least 32 px |
 | BM3D on the full frame | BM3D on the window plus a 64 px margin | 6.3 s -> 1.5 s per sign with identical predictions on a 48-sample check |
-| Phone photos as our own data | Dashcam frames | 894 signs from 36 days of driving were available |
+| Phone photos as our own data | Dashcam frames; phone photos only for the real-noise pairs | 894 signs from 36 days of driving were available |
 
 ## Credits
 
