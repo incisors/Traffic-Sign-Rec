@@ -3,6 +3,9 @@
 ECE 253 (Fall 2026) course project. We measure how much sensor noise and motion blur hurt
 a traffic-sign classifier, and how much of that loss image restoration wins back, comparing
 a classical method with a learning-based one for each artifact, alone and combined.
+We evaluate on LISA and on two sets we collected ourselves: dashcam frames, to which the
+same noise and blur are added, and phone photos taken at low and high ISO, which carry
+real sensor noise.
 
 | Artifact | Classical method | Learning-based method |
 |---|---|---|
@@ -25,8 +28,10 @@ a classical method with a learning-based one for each artifact, alone and combin
 ## Experimental setup
 
 ```
-clean full frame -> degrade (noise / blur / both) -> restore
-                 -> crop 112x112 window on the sign -> frozen classifier -> Top-1 accuracy
+added degradation:  clean full frame -> degrade (noise / blur / both) -> restore
+                    -> crop 112x112 window on the sign -> frozen classifier -> Top-1 accuracy
+real noise:         high-ISO photo of the 112x112 window -> restore -> frozen classifier,
+                    compared with the low-ISO photo of the same window
 ```
 
 ![Pipeline examples](examples/pipeline_examples.png)
@@ -35,35 +40,41 @@ clean full frame -> degrade (noise / blur / both) -> restore
   training windows, then frozen (`data/classifier.pt`). The 112 px window is centred on the
   sign and upsampled 2x inside the model. Any change in accuracy therefore comes from the
   degradation and the restoration.
-- **Degradations** (`tsr.degrade`), synthetic and seeded by the file name, except for the
-  real-noise photos of Artifact A:
-  - noise: additive Gaussian, sigma in {15, 25, 50} on the 0-255 scale;
+- **Degradations.** Noise is studied in two forms, added and real:
+  - added noise: Gaussian, sigma in {15, 25, 50} on the 0-255 scale, on LISA and on our
+    dashcam frames;
+  - real noise: the sensor noise of our phone photos, ISO 12000 against ISO 54;
   - motion blur: linear PSF of length 10, 20 or 30 px at a per-frame angle;
-  - combined: blur first, then noise, at 20 px + sigma 25 and at 10 px + sigma 15.
+  - combined: blur first, then noise, at 20 px + sigma 25, at 10 px + sigma 15, and at
+    10 and 20 px with the real noise.
+
+  The added degradations (`tsr.degrade`) are seeded by the file name.
 - **Metrics.** Top-1 accuracy, and PSNR of the restored window against the clean window.
-  95% intervals resample groups (LISA: road segments; collected set: physical signs), and
+  95% intervals resample groups (LISA: road segments; our own data: physical signs), and
   methods are compared on the same samples.
 - **Protocol.** Every choice (Wiener K, checkpoints, the order of the combined chains) was
-  made on the validation splits. Nothing was tuned on the test splits reported below.
+  made on the validation splits. Nothing was tuned on the test splits or on the real-noise
+  pairs reported below.
 
 ## Data
 
-Ten US sign classes. Images are not in this repository.
+Ten US sign classes, evaluated on three sets: LISA test, our dashcam frames (collected
+test) and our phone photos (real-noise pairs). Images are not in this repository.
 
-| Label | Class | LISA train | LISA val | LISA test | Collected test |
-|---|---|---|---|---|---|
-| 0 | stop | 491 | 84 | 91 | 186 |
-| 1 | pedestrianCrossing | 402 | 45 | 102 | 179 |
-| 2 | signalAhead | 285 | 41 | 79 | 88 |
-| 3 | addedLane | 126 | 41 | 20 | 49 |
-| 4 | speedLimit35 | 105 | 33 | 19 | 11 |
-| 5 | merge | 76 | 54 | 20 | 51 |
-| 6 | stopAhead | 91 | 19 | 6 | 67 |
-| 7 | speedLimit25 | 84 | 17 | 13 | 24 |
-| 8 | laneEnds | 72 | 11 | 31 | 32 |
-| 9 | yield | 44 | 8 | 26 | 3 |
-| | **Total** | **1776** | **353** | **407** | **690** |
-| | groups | 149 | 32 | 32 | 690 |
+| Label | Class | LISA train | LISA val | LISA test | Collected test | Real-noise pairs |
+|---|---|---|---|---|---|---|
+| 0 | stop | 491 | 84 | 91 | 186 | 14 |
+| 1 | pedestrianCrossing | 402 | 45 | 102 | 179 | 14 |
+| 2 | signalAhead | 285 | 41 | 79 | 88 | 14 |
+| 3 | addedLane | 126 | 41 | 20 | 49 | 14 |
+| 4 | speedLimit35 | 105 | 33 | 19 | 11 | 14 |
+| 5 | merge | 76 | 54 | 20 | 51 | 14 |
+| 6 | stopAhead | 91 | 19 | 6 | 67 | 13 |
+| 7 | speedLimit25 | 84 | 17 | 13 | 24 | 14 |
+| 8 | laneEnds | 72 | 11 | 31 | 32 | 14 |
+| 9 | yield | 44 | 8 | 26 | 3 | 3 |
+| | **Total** | **1776** | **353** | **407** | **690** | **128** |
+| | groups | 149 | 32 | 32 | 690 | 128 |
 
 ### LISA
 
@@ -75,6 +86,11 @@ a split. The greyscale `aiua` frames carry a 2x2 mosaic pattern that the loader 
 Clean test accuracy is **98.0%**.
 
 ### Collected data
+
+We collected two sets: dashcam frames, used with added noise and blur, and phone photo
+pairs, which carry real sensor noise.
+
+#### Dashcam frames
 
 Frames from our own dashcam (2880 x 1620): 3,795 annotations of 894 physical signs on
 36 recording days, day and night together. Signs were found with a YOLO11s detector
@@ -96,11 +112,12 @@ Source: [collected data on Google Drive](https://drive.google.com/file/d/1LNyV_0
 Validation and test keep one frame per sign, the one whose sign is closest in size to the
 median LISA sign (45 px). Clean test accuracy is **96.1%** with the LISA-trained classifier.
 
-### Real-noise pairs
+#### Real-noise pairs
 
-128 daytime sign windows from the collected data (124 from `collected_test`, 4 speedLimit35
-from `collected_train`; 13-14 per class, 3 for yield), each shown on a 4K monitor and
-photographed twice with a phone. No noise is added: the noise is that of the sensor.
+128 daytime sign windows from the dashcam frames (124 from `collected_test`, 4 speedLimit35
+from `collected_train`), each shown on a 4K monitor and photographed twice with a phone:
+once at low ISO for the clean reference and once at high ISO for the noisy input. The
+noise is that of the sensor.
 
 ![The two photos of one sheet, and three windows cut from each](results/real_noise/capture.png)
 
@@ -116,9 +133,10 @@ Each window is cut from the photo, aligned to the original and downscaled from 4
 1.67 times larger).
 
 Source: [phone_pairs.zip on Google Drive](https://drive.google.com/file/d/1jFAiU-MpmAwdUTZVA0FeVAPVSrhnYyQs/view?usp=sharing)
-(200 MB, UCSD email accounts only). It unpacks to `collected/phone_pairs/`: the eight photos (`raw/`), the four sheets that were
-shown on the monitor (`sheets/`), the windows and their table (`pairs.csv`). The scripts
-that made the sheets and cut the windows from the photos are in `tools/phone_pairs/`.
+(200 MB, UCSD email accounts only). It unpacks to `collected/phone_pairs/`: the eight
+photos (`raw/`), the four sheets that were shown on the monitor (`sheets/`), the windows
+and their table (`pairs.csv`). The scripts that made the sheets and cut the windows from
+the photos are in `tools/phone_pairs/`.
 
 ## Artifact A: noise
 
@@ -127,6 +145,11 @@ that made the sheets and cut the windows from the photos are in `tools/phone_pai
 - **DnCNN-B** (blind, colour) with three sets of weights: *pretrained* (public KAIR
   weights), *LISA fine-tuned* (6,000 steps on LISA train, sigma drawn from [5, 55]), and
   *adapted* (the LISA model trained further on `collected_train`).
+
+Noise is evaluated in two forms: Gaussian noise added at three levels to LISA and to our
+dashcam frames, and the real sensor noise of our phone pairs.
+
+### Added Gaussian noise
 
 Cells are Top-1 % (PSNR dB).
 
@@ -168,15 +191,15 @@ of PSNR over the fine-tuned one but no accuracy, and is 1.6 points worse at sigm
 ### Real sensor noise
 
 The same methods and weights on the [real-noise pairs](#real-noise-pairs), with nothing
-tuned on them. Three things differ from the synthetic experiments:
+tuned on them:
 
-- the input is the high-ISO photo and the reference is the low-ISO photo of the same window;
-- only the 112 px window exists, so BM3D has no margin and DnCNN sees no full frame;
-- there is no true sigma, so the oracle row is replaced by BM3D with the sigma measured on
-  the flat grey patches of the same photo (18.1-19.3).
-
-PSNR is against the low-ISO photo after fitting one gain and offset per channel, because
-the two photos differ in exposure.
+- the input is the high-ISO photo and the clean reference is the low-ISO photo of the same
+  window;
+- restoration runs on the 112 px window;
+- BM3D is run with the sigma measured on the flat grey patches of the same photo
+  (18.1-19.3) and with the sigma estimated from the window;
+- PSNR is against the low-ISO photo after fitting one gain and offset per channel, because
+  the two photos differ in exposure.
 
 ![Top-1 accuracy on real sensor noise](results/real_noise/accuracy.png)
 
@@ -197,12 +220,12 @@ the two photos differ in exposure.
   [-25.0, -9.4].
 - Every method improves on no restoration (+6.2 to +10.2 points, all intervals exclude
   zero), and every method stays below the low-ISO photo (-7.0 to -10.9 points, all
-  intervals exclude zero). With synthetic noise of a similar strength (sigma 15-25) the
+  intervals exclude zero). With added noise of a similar strength (sigma 15-25) the
   same methods came back to within 2.3 points of clean.
 - The methods cannot be told apart: fine-tuned DnCNN against estimated-sigma BM3D is
   +0.8 [-3.9, +5.5], against the pretrained DnCNN +2.3 [+0.0, +5.5], and the adapted DnCNN
   against the fine-tuned one is -2.3 [-5.5, +0.8]. The lead of the fine-tuned DnCNN on
-  synthetic noise does not carry over.
+  added noise does not carry over.
 - Leaving out the 4 windows from `collected_train` changes no row by more than 0.8 points.
 
 The noise here is not the white Gaussian noise that DnCNN was trained on and that BM3D
@@ -295,6 +318,8 @@ the lowest accuracy of the restoration methods, so PSNR does not stand in for re
 Each method alone, both orders of the classical chain and both orders of the
 learning-based chain. The settings are those of the single-artifact experiments, unchanged:
 Wiener's K was not retuned for noisy input and NAFNet was not retrained with noise.
+As in Artifact A, the noise is either added Gaussian noise (LISA and our dashcam frames)
+or the real noise of our phone pairs.
 
 **LISA test** (407 samples, clean 98.0%)
 
@@ -371,7 +396,7 @@ runs on the 112 px window, and PSNR is measured as in the real-noise experiment 
   at 10 px and +23.4 [+14.1, +33.6] at 20 px.
 - NAFNet no longer adds anything after DnCNN: the chain against DnCNN alone is
   -3.1 [-10.9, +5.5] and +2.3 [-7.0, +11.7], and against BM3D alone +1.6 [-6.2, +10.2] and
-  +3.1 [-6.2, +13.3]. With synthetic noise the same chain reached 82-86% at 10 px; here it
+  +3.1 [-6.2, +13.3]. With added noise the same chain reached 82-86% at 10 px; here it
   stops at 57%, because the denoisers leave part of the real noise behind.
 - Both classical chains are about 40 points below BM3D alone at 10 px
   (-42.2 [-50.8, -33.6] and -39.8 [-49.2, -30.5]) and 16-17 points below at 20 px.
@@ -481,7 +506,7 @@ an RTX 4080.
 | Split by video sequence | Split by road segment | There are only 17 videos and one holds 27% of the samples |
 | 10-15 classes, 3,000-5,000 samples | 10 classes, 2,536 samples | Only 3,633 signs are at least 32 px |
 | BM3D on the full frame | BM3D on the window plus a 64 px margin | 6.3 s -> 1.5 s per sign with identical predictions on a 48-sample check |
-| Phone photos as our own data | Dashcam frames; phone photos only for the real-noise pairs | 894 signs from 36 days of driving were available |
+| Phone photos as our own data | Dashcam frames for the signs, phone photos for the real sensor noise | 894 signs from 36 days of driving were available, and the phone gives manual control of ISO and shutter |
 
 ## Credits
 
