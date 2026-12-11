@@ -101,6 +101,8 @@ median LISA sign (45 px). Clean test accuracy is **96.1%** with the LISA-trained
 from `collected_train`; 13-14 per class, 3 for yield), each shown on a 4K monitor and
 photographed twice with a phone. No noise is added: the noise is that of the sensor.
 
+![The two photos of one sheet, and three windows cut from each](results/real_noise/capture.png)
+
 | | Clean photo | Noisy photo |
 |---|---|---|
 | ISO | 54 | 12000 |
