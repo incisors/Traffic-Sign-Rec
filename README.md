@@ -112,8 +112,12 @@ photographed twice with a phone. No noise is added: the noise is that of the sen
 Phone: iPhone 17 Pro Max, with the Halide Mark II camera app for manual ISO and shutter.
 Each window is cut from the photo, aligned to the original and downscaled from 448 to
 112 px. The noisy photo is also about 1.4 times brighter than the clean one (ISO x time is
-1.67 times larger). The pairs are in `collected/phone_pairs/`, which is not in the
-repository.
+1.67 times larger).
+
+The set is distributed as `phone_pairs.zip` (200 MB) alongside the collected data and
+unpacks to `collected/phone_pairs/`: the eight photos (`raw/`), the four sheets that were
+shown on the monitor (`sheets/`), the windows and their table (`pairs.csv`). The scripts
+that made the sheets and cut the windows from the photos are in `tools/phone_pairs/`.
 
 ## Artifact A: noise
 
@@ -382,7 +386,8 @@ curl -fL -o data/nafnet/NAFNet-GoPro-width32.pth "https://drive.usercontent.goog
 
 The collected frames go in `collected/images/`; download them from the
 [Google Drive link](https://drive.google.com/file/d/1LNyV_0VmUk_EhGbOX8uYvYeQuO41dQrJ/view?usp=sharing)
-(UCSD email accounts only).
+(UCSD email accounts only). The real-noise pairs, `phone_pairs.zip`, are shared in the same
+place and unpack to `collected/phone_pairs/`.
 `python -m tsr.evaluate` checks the setup: on LISA validation it must print Top-1
 0.9802, 0.7819, 0.4986, 0.1501 for sigma 0, 15, 25, 50 without restoration.
 
@@ -399,7 +404,7 @@ python -m tsr.blur_ablation --split test
 python -m tsr.combined_ablation --split test                          # 20 px + sigma 25
 python -m tsr.combined_ablation --split test --blur-len 10 --sigma 15
 python -m tsr.combined_ablation --split test --plot                   # results/combined/test.png
-python -m tsr.real_noise                     # needs collected/phone_pairs/
+python -m tsr.real_noise                     # needs phone_pairs.zip unpacked in collected/
 python -m tsr.report                         # gathers every run into results/final/
 ```
 
@@ -430,6 +435,7 @@ an RTX 4080.
 | `tsr/combined_ablation.py` | the combined experiment |
 | `tsr/plots.py` | the shared figure style |
 | `tsr/report.py` | collects all results into `results/final/` |
+| `tools/phone_pairs/` | how the real-noise pairs were made: the screen sheets, and cutting the windows from the photos (needs `opencv-python`) |
 
 ## Differences from the proposal
 

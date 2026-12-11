@@ -7,7 +7,7 @@ of tsr.noise_ablation, run on the 112 px window because there is no full frame.
     python -m tsr.real_noise --plot    # only redraw the figures
 
 Writes results/real_noise/: summary.csv, correct.npz, paired_differences.csv, accuracy.png,
-examples.png, and capture.png if the original photos are in collected/phone/.
+examples.png, capture.png.
 """
 import argparse
 import csv
@@ -26,7 +26,6 @@ from .denoise import DNCNN_COLLECTED, DNCNN_FINETUNED, bm3d_denoise, dncnn_denoi
 from .evaluate import bootstrap_groups, psnr
 
 PAIRS = config.COLLECTED / "phone_pairs"
-PHOTOS = config.COLLECTED / "phone"  # the eight photos the windows were cut from
 RESULTS = config.ROOT / "results" / "real_noise"
 CAPTURE = {"clean": "ISO 54, 1/30 s", "noisy": "ISO 12000, 1/4000 s"}
 # name -> (label, colour); the first three are inputs, the rest restore the high-ISO window
@@ -49,7 +48,7 @@ COLUMNS = ["method", "samples", "top1", "ci_lo", "ci_hi", "top1_test_only", "nll
 
 def load_pairs():
     """-> (rows of pairs.csv, {"digital" | "clean" | "noisy": uint8 N x 112 x 112 x 3})."""
-    with open(PAIRS / "pairs.csv", newline="", encoding="utf-8", errors="replace") as f:
+    with open(PAIRS / "pairs.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     return rows, {k: np.stack([np.asarray(Image.open(PAIRS / r[k]).convert("RGB")) for r in rows])
                   for k in ("digital", "clean", "noisy")}
@@ -134,8 +133,7 @@ def plot():
         values["clean"][0], [(m, *METHODS[m]) for m in ["none", *RESTORED]],
         where=f"phone photos of a screen ({table['none']['samples']} signs)")
     examples()
-    if PHOTOS.exists():
-        capture()
+    capture()
 
 
 def capture(ids=("002", "022", "014")):
@@ -144,14 +142,13 @@ def capture(ids=("002", "022", "014")):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    with open(PAIRS / "pairs.csv", newline="", encoding="gbk") as f:  # the photo names are Chinese
-        first = next(r for r in csv.DictReader(f) if r["sheet"] == "1")
+    first = next(r for r in load_pairs()[0] if r["sheet"] == "1")
     plt.rcParams.update({"font.family": "Segoe UI", "font.size": 9})
     fig = plt.figure(figsize=(9, 5.1), facecolor=plots.SURFACE)
     grid = fig.add_gridspec(2, 6, height_ratios=(4.5 * 3 / 4, 1.5), left=0, right=1, bottom=0, top=0.94,
                             wspace=0.03, hspace=0.03)
     for side, kind in enumerate(("clean", "noisy")):
-        photo = Image.open(PHOTOS / first[f"{kind}_photo"]).convert("RGB")
+        photo = Image.open(PAIRS / "raw" / first[f"{kind}_photo"]).convert("RGB")
         photo.thumbnail((1400, 1400))
         axes = [fig.add_subplot(grid[0, 3 * side:3 * side + 3])]
         axes[0].imshow(photo)
